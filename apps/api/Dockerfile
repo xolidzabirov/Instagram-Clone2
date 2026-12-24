@@ -17,7 +17,7 @@ COPY packages/config packages/config
 COPY packages/shared packages/shared
 COPY apps/api apps/api
 RUN pnpm --filter @ig/shared build \
-  && pnpm --filter @ig/api db:generate \
+  && DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm --filter @ig/api db:generate \
   && pnpm --filter @ig/api build
 
 FROM node:22-alpine AS runner

@@ -20,11 +20,11 @@ services:
       - key: JWT_ACCESS_SECRET
         generateValue: true
       - key: CORS_ORIGINS
-        value: http://localhost:3000
+        value: https://instagram-clone-web.vercel.app,http://localhost:3000
       - key: API_PUBLIC_URL
-        sync: false
+        value: https://instagram-clone-api-bq7u.onrender.com
       - key: MEDIA_PUBLIC_URL
-        sync: false
+        value: https://instagram-clone-api-bq7u.onrender.com/media-files
 
 databases:
   - name: instagram-clone-db
