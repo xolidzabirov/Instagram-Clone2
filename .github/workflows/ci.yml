@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main, kholid]
+  pull_request:
+    branches: [main, kholid]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: instagram
+          POSTGRES_PASSWORD: instagram_dev
+          POSTGRES_DB: instagram_test
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd="pg_isready -U instagram -d instagram_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DATABASE_URL: postgresql://instagram:instagram_dev@localhost:5434/instagram_test
+      DIRECT_URL: postgresql://instagram:instagram_dev@localhost:5434/instagram_test
+      REDIS_URL: redis://localhost:6379
+      JWT_ACCESS_SECRET: ci-access-secret-for-automated-testing-only-32chars
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared package and generate Prisma client
+        run: |
+          pnpm --filter @ig/shared build
+          pnpm --filter @ig/api db:generate
+
+      - name: Lint (ESLint + Steiger)
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Run unit tests
+        run: |
+          pnpm --filter @ig/api test
+          pnpm --filter @ig/web test
+
+      - name: Run API e2e tests
+        run: pnpm --filter @ig/api test:e2e
+
+      - name: Build all apps
+        run: pnpm build

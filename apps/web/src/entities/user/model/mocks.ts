@@ -5,6 +5,6 @@ export const mockCurrentUser: UserPreview = {
   id: "current_user",
   username: "kholid_official",
   fullName: "Kholid",
-  avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150",
+  avatar: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=150",
   isVerified: true,
 };

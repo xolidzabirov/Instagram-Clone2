@@ -7,6 +7,7 @@ import { useTranslations } from "@/shared/i18n";
 import { cn } from "@/shared/lib";
 import {
   Avatar,
+  CountBadge,
   CreateIcon,
   HeartIcon,
   HomeIcon,
@@ -16,12 +17,14 @@ import {
   ReelsIcon,
   SearchIcon,
 } from "@/shared/ui";
+import { useUnreadCount } from "@/entities/notification";
 import { useNavigation, type NavSection } from "../model/useNavigation";
 
 /** Top bar on phones: logo, create and notifications */
 export function MobileHeader() {
   const t = useTranslations("nav");
   const { activePanel, togglePanel, closePanel, createPost } = useNavigation();
+  const { data: unread } = useUnreadCount();
   const notificationsOpen = activePanel === "notifications";
 
   return (
@@ -37,8 +40,10 @@ export function MobileHeader() {
           aria-label={t("notifications")}
           aria-expanded={notificationsOpen}
           onClick={() => togglePanel("notifications")}
+          className="relative"
         >
           <HeartIcon filled={notificationsOpen} className="size-6" />
+          <CountBadge count={unread?.notifications ?? 0} />
         </IconButton>
       </div>
     </header>
@@ -49,6 +54,7 @@ export function MobileHeader() {
 export function BottomNav() {
   const t = useTranslations("nav");
   const { active, closePanel, avatar, profileHref } = useNavigation();
+  const { data: unread } = useUnreadCount();
 
   const item = (section: NavSection, href: string, icon: (filled: boolean) => ReactNode) => {
     const isActive = active === section;
@@ -73,7 +79,12 @@ export function BottomNav() {
     >
       {item("home", ROUTES.home, (filled) => <HomeIcon filled={filled} className="size-6" />)}
       {item("reels", ROUTES.reels, (filled) => <ReelsIcon filled={filled} className="size-6" />)}
-      {item("messages", ROUTES.direct, (filled) => <MessagesIcon filled={filled} className="size-6" />)}
+      {item("messages", ROUTES.direct, (filled) => (
+        <div className="relative">
+          <MessagesIcon filled={filled} className="size-6" />
+          <CountBadge count={unread?.messages ?? 0} />
+        </div>
+      ))}
       {/* Search lives on the Explore page on phones */}
       {item("explore", ROUTES.explore, (filled) => <SearchIcon filled={filled} className="size-6" />)}
       {item("profile", profileHref, (isActive) => (

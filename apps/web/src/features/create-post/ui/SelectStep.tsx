@@ -1,10 +1,15 @@
 "use client";
 
-import { ALLOWED_MIME_TYPES } from "@ig/shared";
+import { ALLOWED_MIME_TYPES, type UserProfile } from "@ig/shared";
+import { useQueryClient } from "@tanstack/react-query";
+import Image from "next/image";
 import { useId, useState } from "react";
+import { useDrafts, usePublishDraft } from "@/entities/post";
+import { useSessionStore } from "@/entities/session";
+import { userKeys } from "@/entities/user";
 import { useTranslations } from "@/shared/i18n";
 import { cn } from "@/shared/lib";
-import { Button } from "@/shared/ui";
+import { Button, toast } from "@/shared/ui";
 
 export const ACCEPT = [...ALLOWED_MIME_TYPES.IMAGE.filter((type) => !type.includes("hei")), ...ALLOWED_MIME_TYPES.VIDEO].join(",");
 
@@ -19,11 +24,76 @@ function MediaArt() {
   );
 }
 
-/** First step: drop files anywhere on the panel or pick them */
-export function SelectStep({ onFiles }: { onFiles: (files: File[]) => void }) {
+/** First step: drop files anywhere on the panel or pick them, or publish a saved draft */
+export function SelectStep({ onFiles, onPublished }: { onFiles: (files: File[]) => void; onPublished?: () => void }) {
   const t = useTranslations("create");
   const inputId = useId();
   const [over, setOver] = useState(false);
+  const [showDrafts, setShowDrafts] = useState(false);
+  const queryClient = useQueryClient();
+  const draftsQuery = useDrafts(showDrafts);
+  const publishDraft = usePublishDraft();
+  const drafts = draftsQuery.data?.pages.flatMap((page) => page.items) ?? [];
+
+  const handlePublishDraft = (id: string) => {
+    publishDraft.mutate(id, {
+      onSuccess: () => {
+        const { user, setUser } = useSessionStore.getState();
+        if (user) {
+          setUser({ ...user, postsCount: user.postsCount + 1 });
+          queryClient.setQueryData<UserProfile>(userKeys.profile(user.username), (profile) =>
+            profile ? { ...profile, postsCount: profile.postsCount + 1 } : profile
+          );
+        }
+        toast(t("draftPublished"));
+        onPublished?.();
+      },
+      onError: () => {
+        toast.error(t("failed"));
+      },
+    });
+  };
+
+  if (showDrafts) {
+    return (
+      <div className="flex size-full flex-col p-4">
+        <div className="mb-3 flex items-center justify-between border-b border-separator pb-2">
+          <h3 className="text-sm font-semibold">{t("drafts")}</h3>
+          <button
+            type="button"
+            onClick={() => setShowDrafts(false)}
+            className="text-xs font-semibold text-primary hover:text-link"
+          >
+            {t("back")}
+          </button>
+        </div>
+        {draftsQuery.isLoading ? (
+          <p className="py-8 text-center text-sm text-muted">...</p>
+        ) : drafts.length === 0 ? (
+          <p className="py-12 text-center text-sm text-muted">{t("noDrafts")}</p>
+        ) : (
+          <div className="grid grid-cols-3 gap-2 overflow-y-auto">
+            {drafts.map((draft) => (
+              <div key={draft.id} className="group relative aspect-square overflow-hidden rounded-md bg-control">
+                {draft.thumbnail && (
+                  <Image src={draft.thumbnail} alt="" fill sizes="200px" className="object-cover" />
+                )}
+                <div className="absolute inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-black/80 p-2">
+                  <Button
+                    size="sm"
+                    disabled={publishDraft.isPending}
+                    onClick={() => handlePublishDraft(draft.id)}
+                  >
+                    {t("publishDraft")}
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div
@@ -43,9 +113,14 @@ export function SelectStep({ onFiles }: { onFiles: (files: File[]) => void }) {
         <MediaArt />
       </span>
       <p className="text-xl">{t("dragHere")}</p>
-      <Button size="sm" className="mt-2" onClick={() => document.getElementById(inputId)?.click()}>
-        {t("selectFromComputer")}
-      </Button>
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+        <Button size="sm" onClick={() => document.getElementById(inputId)?.click()}>
+          {t("selectFromComputer")}
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => setShowDrafts(true)}>
+          {t("drafts")}
+        </Button>
+      </div>
       <input
         id={inputId}
         type="file"

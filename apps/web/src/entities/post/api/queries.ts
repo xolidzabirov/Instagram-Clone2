@@ -1,7 +1,7 @@
 "use client";
 
-import type { FeedMode } from "@ig/shared";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import type { FeedMode, MapPostsQuery } from "@ig/shared";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/shared/api";
 import { postApi, type GridTab } from "./postApi";
 
@@ -12,6 +12,8 @@ export const postKeys = {
   /** Prefix of every profile grid of one user */
   grids: (username: string) => ["posts", "grid", username.toLowerCase()] as const,
   grid: (username: string, tab: GridTab) => ["posts", "grid", username.toLowerCase(), tab] as const,
+  drafts: () => ["posts", "drafts"] as const,
+  map: (query: MapPostsQuery) => ["posts", "map", query] as const,
   detail: (id: string) => ["posts", "detail", id] as const,
   /** Prefix of every feed mode */
   feeds: () => ["feed"] as const,
@@ -49,5 +51,45 @@ export function usePost(id: string) {
     queryKey: postKeys.detail(id),
     queryFn: () => postApi.get(id),
     retry: retryUnlessClientError,
+  });
+}
+
+export function useDrafts(enabled = true) {
+  return useInfiniteQuery({
+    queryKey: postKeys.drafts(),
+    queryFn: ({ pageParam }) => postApi.drafts(pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    enabled,
+  });
+}
+
+export function usePublishDraft() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => postApi.publishDraft(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: postKeys.drafts() });
+      void queryClient.invalidateQueries({ queryKey: postKeys.feeds() });
+      void queryClient.invalidateQueries({ queryKey: postKeys.allGrids() });
+    },
+  });
+}
+
+export function useReorderPosts(username: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (postIds: string[]) => postApi.reorder(postIds),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: postKeys.grid(username, "posts") });
+    },
+  });
+}
+
+export function useMapPosts(query: MapPostsQuery, enabled = true) {
+  return useQuery({
+    queryKey: postKeys.map(query),
+    queryFn: () => postApi.mapPosts(query),
+    enabled,
   });
 }

@@ -10,12 +10,16 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "i.pravatar.cc" },
       { protocol: "https", hostname: "picsum.photos" },
       { protocol: "https", hostname: "fastly.picsum.photos" },
+      { protocol: "https", hostname: "**.onrender.com", pathname: "/media-files/**" },
       { protocol: "http", hostname: "localhost", port: "3003", pathname: "/media-files/**" },
     ],
     // The API serves uploaded media from localhost in development
     dangerouslyAllowLocalIP: process.env.NODE_ENV !== "production",
   },
   cacheComponents: true,
+  experimental: {
+    agentUpgrade: "security",
+  },
   async rewrites() {
     return [
       { source: "/api/v1/:path*", destination: `${API_URL}/api/v1/:path*` },

@@ -127,19 +127,19 @@ const PHOTOS: Record<(typeof TOPICS)[number]["slug"], string[]> = {
     "1513364776144-60967b0f800f",
   ],
   fitness: [
-    "1517836357463-d25dfeac3438",
-    "1571019613454-1cb2f99b2d8b",
-    "1534438327276-14e5300c3a48",
+    "1476480862126-209bfaa8edc8",
+    "1574629810360-7efbbe195018",
+    "1542291026-7eec264c27ff",
   ],
   music: [
     "1511379938547-c1f69419868d",
-    "1493225457124-a3eb161ffa5f",
-    "1470225620780-dba8ba36b745",
+    "1510915361894-db8b60106cb1",
+    "1505740420928-5e560c06d30e",
   ],
   fashion: [
-    "1490481651871-ab68de25d43d",
-    "1483985988355-763728e1935b",
-    "1515886657613-9f3515b0c78f",
+    "1523275335684-37898b6baf30",
+    "1526170375885-4d8ecf77b99f",
+    "1542291026-7eec264c27ff",
   ],
   cars: [
     "1494976388531-d1058494cdd8",
@@ -211,6 +211,21 @@ const MESSAGES = [
   "Привет! Как дела?", "Видел(-а) твой последний пост 🔥", "Где это снимал(-а)?",
   "Давай встретимся на выходных", "Отправь, пожалуйста, ту фотку", "Ахах, точно 😂",
   "Ок, договорились 👍", "Спасибо!",
+];
+
+const CLEAN_AVATAR_IDS = [
+  "1506744038136-46273834b3fb",
+  "1464822759023-fed622ff2c3b",
+  "1618005182384-a83a8bd57fbe",
+  "1470071459604-3b5ec3a7fe05",
+  "1555066931-4365d14bab8c",
+  "1514888286974-6c03e2ca1dba",
+  "1523275335684-37898b6baf30",
+  "1505740420928-5e560c06d30e",
+  "1494976388531-d1058494cdd8",
+  "1541961017774-22349e4a1262",
+  "1486406146926-c627a92ad1ab",
+  "1507525428034-b723cf961d3e",
 ];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -332,7 +347,8 @@ async function main() {
     const createdAt = ago(int(90, 400) * DAY);
     const id = idAt(createdAt);
     const avatarId = uuidv7({ msecs: createdAt.getTime() + 1 });
-    const avatarUrl = `https://i.pravatar.cc/320?u=${username}`;
+    const avatarPhoto = CLEAN_AVATAR_IDS[users.length % CLEAN_AVATAR_IDS.length]!;
+    const avatarUrl = `https://images.unsplash.com/photo-${avatarPhoto}?w=320&h=320&fit=crop&auto=format&q=80`;
     avatarRows.push({
       id: avatarId,
       ownerId: id,
@@ -340,7 +356,10 @@ async function main() {
       purpose: MediaPurpose.AVATAR,
       status: MediaStatus.READY,
       originalKey: `seed/avatar/${username}`,
-      variants: { "320": avatarUrl, "150": `https://i.pravatar.cc/150?u=${username}` },
+      variants: {
+        "320": avatarUrl,
+        "150": `https://images.unsplash.com/photo-${avatarPhoto}?w=150&h=150&fit=crop&auto=format&q=80`,
+      },
       width: 320,
       height: 320,
       mime: "image/jpeg",

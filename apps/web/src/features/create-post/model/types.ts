@@ -15,6 +15,7 @@ export interface Slide {
   filter: FilterId;
   adjust: Adjustments;
   altText: string;
+  slideCaption: string;
 }
 
 export type Step = "select" | "crop" | "edit" | "details" | "sharing";

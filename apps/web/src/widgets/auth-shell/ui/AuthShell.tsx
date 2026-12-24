@@ -26,7 +26,7 @@ export function AuthDivider() {
 
 const PHONE_SLIDES = [
   "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=500&h=900&fit=crop",
-  "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=500&h=900&fit=crop",
+  "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=500&h=900&fit=crop",
   "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=500&h=900&fit=crop",
 ];
 

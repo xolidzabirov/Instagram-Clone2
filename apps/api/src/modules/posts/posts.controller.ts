@@ -13,9 +13,11 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import {
   createPostSchema,
   paginationSchema,
+  reorderPostsSchema,
   updatePostSchema,
   type CreatePostInput,
   type PaginationInput,
+  type ReorderPostsInput,
   type UpdatePostInput,
 } from "@ig/shared";
 import { CurrentUser, OptionalUser, Public, type AuthContext } from "../../common/auth/auth-context";
@@ -36,12 +38,34 @@ export class PostsController {
     return this.posts.create(auth.userId, body);
   }
 
-  // Declared before posts/:id so "archived" is not parsed as an id
+  // Declared before posts/:id so static segments are not parsed as an id
   @Get("posts/archived")
   @ApiBearerAuth()
   @ApiOperation({ summary: "Your archived posts" })
   archived(@CurrentUser() auth: AuthContext, @ZodQuery(paginationSchema) page: PaginationInput) {
     return this.posts.archived(auth.userId, page);
+  }
+
+  @Get("posts/drafts")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Your draft posts" })
+  drafts(@CurrentUser() auth: AuthContext, @ZodQuery(paginationSchema) page: PaginationInput) {
+    return this.posts.drafts(auth.userId, page);
+  }
+
+  @Patch("posts/reorder")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Reorder posts in your profile grid" })
+  reorder(@CurrentUser() auth: AuthContext, @ZodBody(reorderPostsSchema) body: ReorderPostsInput) {
+    return this.posts.reorder(auth.userId, body.postIds);
+  }
+
+  @Post("posts/:id/publish")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Publish a draft post" })
+  publishDraft(@CurrentUser() auth: AuthContext, @Param("id", postId()) id: string) {
+    return this.posts.publishDraft(auth.userId, id);
   }
 
   @Public()

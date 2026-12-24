@@ -132,6 +132,16 @@ export function PostMedia({ media, aspectRatio, onDoubleTap, priority = false, c
                 />
               )
             )}
+            {item.caption && (
+              <div
+                className={cn(
+                  "pointer-events-none absolute left-3 max-w-[75%] truncate rounded-md bg-black/65 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-[2px]",
+                  total > 1 ? "bottom-7" : "bottom-3"
+                )}
+              >
+                {item.caption}
+              </div>
+            )}
           </div>
         ))}
       </div>

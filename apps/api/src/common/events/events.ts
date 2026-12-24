@@ -12,6 +12,13 @@ export const DomainEvents = {
   UserTagged: "user.tagged",
   PostLiked: "post.liked",
   PostReposted: "post.reposted",
+  CommentCreated: "comment.created",
+  CommentReplied: "comment.replied",
+  CommentLiked: "comment.liked",
+  StoryCreated: "story.created",
+  StoryViewed: "story.viewed",
+  StoryReacted: "story.reacted",
+  StoryReplied: "story.replied",
 } as const;
 
 export interface FollowEvent {
@@ -50,3 +57,22 @@ export interface PostEngagementEvent {
   authorId: string;
   userId: string;
 }
+
+/** comment.created → the post author; comment.replied → the root comment author; comment.liked → the commenter */
+export interface CommentEvent {
+  commentId: string;
+  postId: string;
+  /** Who acted */
+  actorId: string;
+  /** Who should hear about it */
+  recipientId: string;
+}
+
+export interface StoryEvent {
+  storyId: string;
+  authorId: string;
+  actorId: string;
+  reaction?: string;
+  text?: string;
+}
+

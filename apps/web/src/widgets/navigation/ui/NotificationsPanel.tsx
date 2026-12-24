@@ -1,118 +1,159 @@
 "use client";
 
-import { useState } from "react";
-import Image from "next/image";
-import { FiHeart, FiMessageCircle, FiUserPlus } from "react-icons/fi";
-import { Avatar } from "@/shared/ui";
+import { useEffect, useMemo, useRef } from "react";
+import { NotificationItem, useMarkNotificationsRead, useNotifications } from "@/entities/notification";
+import { usePostStore } from "@/entities/post";
+import { useClientNow } from "@/shared/lib";
+import { Spinner } from "@/shared/ui";
 import { useNavigationStore } from "../model/useNavigationStore";
-import { mockNotifications, type NotificationItem } from "../model/mocks";
 
 export function NotificationsPanel() {
   const isOpen = useNavigationStore((s) => s.activePanel === "notifications");
   const closePanel = useNavigationStore((s) => s.closePanel);
-  const [notifications, setNotifications] = useState(mockNotifications);
+  const openPostDetail = usePostStore((s) => s.openPostDetail);
+
+  const {
+    data,
+    isLoading,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+  } = useNotifications();
+
+  const { mutate: markRead } = useMarkNotificationsRead();
+  const observerRef = useRef<HTMLDivElement>(null);
+  const mountedAt = useClientNow();
+
+  // Mark all read when notifications panel is opened
+  useEffect(() => {
+    if (isOpen) {
+      markRead();
+    }
+  }, [isOpen, markRead]);
+
+  // Infinite scroll
+  useEffect(() => {
+    const el = observerRef.current;
+    if (!el || !hasNextPage || isFetchingNextPage) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          void fetchNextPage();
+        }
+      },
+      { threshold: 0.1 }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+  const allNotifications = useMemo(
+    () => data?.pages.flatMap((page) => page.items) ?? [],
+    [data]
+  );
+
+  const { todayList, weekList, earlierList } = useMemo(() => {
+    const oneDay = 24 * 60 * 60 * 1000;
+    const sevenDays = 7 * oneDay;
+
+    const today: typeof allNotifications = [];
+    const week: typeof allNotifications = [];
+    const earlier: typeof allNotifications = [];
+
+    if (mountedAt === null) {
+      return { todayList: today, weekList: week, earlierList: earlier };
+    }
+
+    for (const item of allNotifications) {
+      const time = new Date(item.createdAt).getTime();
+      const diff = mountedAt - time;
+      if (diff < oneDay) {
+        today.push(item);
+      } else if (diff < sevenDays) {
+        week.push(item);
+      } else {
+        earlier.push(item);
+      }
+    }
+
+    return { todayList: today, weekList: week, earlierList: earlier };
+  }, [allNotifications, mountedAt]);
 
   if (!isOpen) return null;
-
-  const toggleFollow = (id: string) => {
-    setNotifications((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, isFollowing: !item.isFollowing } : item
-      )
-    );
-  };
-
-  const todayList = notifications.filter((n) => n.category === "today");
-  const weekList = notifications.filter((n) => n.category === "week");
-  const earlierList = notifications.filter((n) => n.category === "earlier");
-
-  const renderItem = (item: NotificationItem) => (
-    <div
-      key={item.id}
-      className="flex items-center justify-between gap-3 px-6 py-3 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors"
-    >
-      <div className="flex items-center gap-3 min-w-0 flex-1">
-        <div className="relative flex-shrink-0">
-          <Avatar src={item.user.avatar} alt={item.user.username} size="md" />
-          <div className="absolute -bottom-1 -right-1 p-0.5 rounded-full bg-white dark:bg-black text-[10px]">
-            {item.type === "like" && <FiHeart className="w-3 h-3 text-red-500 fill-red-500" />}
-            {item.type === "comment" && <FiMessageCircle className="w-3 h-3 text-blue-500 fill-blue-500" />}
-            {item.type === "follow" && <FiUserPlus className="w-3 h-3 text-green-500" />}
-          </div>
-        </div>
-
-        <div className="text-xs min-w-0">
-          <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-            {item.user.username}
-          </span>{" "}
-          <span className="text-zinc-700 dark:text-zinc-300">{item.text}</span>{" "}
-          <span className="text-zinc-400 text-[11px] whitespace-nowrap">{item.time}</span>
-        </div>
-      </div>
-
-      {item.postImage && (
-        <div className="relative w-11 h-11 flex-shrink-0 rounded overflow-hidden">
-          <Image src={item.postImage} alt="Post" fill className="object-cover" />
-        </div>
-      )}
-
-      {item.type === "follow" && (
-        <button
-          onClick={() => toggleFollow(item.id)}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex-shrink-0 transition-colors ${
-            item.isFollowing
-              ? "bg-zinc-200 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-300 dark:hover:bg-zinc-700"
-              : "bg-blue-500 hover:bg-blue-600 text-white"
-          }`}
-        >
-          {item.isFollowing ? "Подписки" : "Подписаться"}
-        </button>
-      )}
-    </div>
-  );
 
   return (
     <>
       {/* Backdrop */}
-      <div
-        className="fixed inset-0 z-20"
-        onClick={closePanel}
-      />
+      <div className="fixed inset-0 z-20" onClick={closePanel} />
 
       {/* Drawer */}
-      <div className="fixed inset-x-0 top-14 bottom-12 z-30 flex flex-col bg-background md:inset-x-auto md:left-[72px] md:top-0 md:bottom-0 md:w-[397px] md:rounded-r-2xl md:border-r md:border-separator md:shadow-[4px_0_24px_rgba(0,0,0,0.15)] animate-slide-in-left">
+      <div className="fixed inset-x-0 top-14 bottom-12 z-30 flex flex-col bg-background md:inset-x-auto md:left-[72px] md:top-0 md:bottom-0 md:w-[397px] md:rounded-r-2xl md:border-r md:border-separator md:shadow-[4px_0_24px_rgba(0,0,0,0.15)] animate-slide-in-left select-none">
         {/* Header */}
-        <div className="p-6 border-b border-zinc-200 dark:border-zinc-800">
-          <h2 className="text-2xl font-bold tracking-tight">Уведомления</h2>
+        <div className="p-6 border-b border-separator">
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">Уведомления</h2>
         </div>
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto py-2">
-          {todayList.length > 0 && (
-            <div className="mb-4">
-              <h3 className="px-6 py-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                Сегодня
-              </h3>
-              {todayList.map(renderItem)}
+          {isLoading ? (
+            <div className="flex justify-center py-20">
+              <Spinner className="size-6 text-muted-foreground" />
             </div>
-          )}
+          ) : allNotifications.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-20 text-muted-foreground text-sm">
+              <span>У вас пока нет уведомлений.</span>
+            </div>
+          ) : (
+            <>
+              {todayList.length > 0 && (
+                <div className="mb-4">
+                  <h3 className="px-6 py-2 text-sm font-semibold text-foreground">Сегодня</h3>
+                  {todayList.map((item) => (
+                    <NotificationItem
+                      key={item.id}
+                      notification={item}
+                      onClick={closePanel}
+                      onOpenPost={openPostDetail}
+                    />
+                  ))}
+                </div>
+              )}
 
-          {weekList.length > 0 && (
-            <div className="mb-4">
-              <h3 className="px-6 py-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                На этой неделе
-              </h3>
-              {weekList.map(renderItem)}
-            </div>
-          )}
+              {weekList.length > 0 && (
+                <div className="mb-4">
+                  <h3 className="px-6 py-2 text-sm font-semibold text-foreground">На этой неделе</h3>
+                  {weekList.map((item) => (
+                    <NotificationItem
+                      key={item.id}
+                      notification={item}
+                      onClick={closePanel}
+                      onOpenPost={openPostDetail}
+                    />
+                  ))}
+                </div>
+              )}
 
-          {earlierList.length > 0 && (
-            <div className="mb-4">
-              <h3 className="px-6 py-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                Ранее
-              </h3>
-              {earlierList.map(renderItem)}
-            </div>
+              {earlierList.length > 0 && (
+                <div className="mb-4">
+                  <h3 className="px-6 py-2 text-sm font-semibold text-foreground">Ранее</h3>
+                  {earlierList.map((item) => (
+                    <NotificationItem
+                      key={item.id}
+                      notification={item}
+                      onClick={closePanel}
+                      onOpenPost={openPostDetail}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {/* Sentinel */}
+              <div ref={observerRef} className="h-8 flex items-center justify-center">
+                {isFetchingNextPage && <Spinner className="size-5 text-muted-foreground" />}
+              </div>
+            </>
           )}
         </div>
       </div>

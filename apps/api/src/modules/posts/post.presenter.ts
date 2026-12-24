@@ -7,7 +7,17 @@ import { UserPresenter, userPreviewSelect } from "../users/user.presenter";
 
 export const postInclude = {
   author: { select: userPreviewSelect },
-  location: { select: { id: true, name: true, city: true, country: true } },
+  location: { select: { id: true, name: true, city: true, country: true, lat: true, lng: true } },
+  audio: {
+    select: {
+      id: true,
+      title: true,
+      artist: true,
+      usesCount: true,
+      originalPostId: true,
+      media: { select: { variants: true, durationMs: true } },
+    },
+  },
   media: {
     orderBy: { position: "asc" },
     include: {
@@ -85,7 +95,7 @@ export class PostPresenter {
       tagsByMedia.set(tag.mediaId, list);
     }
 
-    const media: PostMediaItem[] = post.media.map(({ media: item, altText }) => ({
+    const media: PostMediaItem[] = post.media.map(({ media: item, altText, caption }) => ({
       id: item.id,
       type: item.type === "VIDEO" ? "VIDEO" : "IMAGE",
       width: item.width,
@@ -93,9 +103,25 @@ export class PostPresenter {
       durationMs: item.durationMs,
       blurhash: item.blurhash,
       altText,
+      caption,
       urls: this.resolveVariants(item.variants),
       tags: tagsByMedia.get(item.id) ?? [],
     }));
+
+    let audio = null;
+    if (post.audio) {
+      const audioVariants = (post.audio.media?.variants ?? {}) as Record<string, string>;
+      audio = {
+        id: post.audio.id,
+        title: post.audio.title,
+        artist: post.audio.artist,
+        audioUrl: this.urls.pick(audioVariants, ["audio", "mp4", "original"]),
+        coverUrl: this.urls.pick(audioVariants, ["320", "poster", "original"]),
+        durationMs: post.audio.media?.durationMs ?? null,
+        usesCount: post.audio.usesCount,
+        originalPostId: post.audio.originalPostId,
+      };
+    }
 
     const isAuthor = viewerId === post.authorId;
     return {
@@ -105,6 +131,7 @@ export class PostPresenter {
       media,
       caption: post.caption,
       location: post.location,
+      audio,
       aspectRatio: post.aspectRatio,
       likesCount: post.hideLikes && !isAuthor ? null : post.likesCount,
       commentsCount: post.commentsCount,
@@ -113,6 +140,8 @@ export class PostPresenter {
       commentsDisabled: post.commentsDisabled,
       isPinned: post.pinnedAt !== null,
       isArchived: post.isArchived,
+      isDraft: post.isDraft,
+      gridPosition: post.gridPosition,
       isLiked: flags.liked.has(post.id),
       isSaved: flags.saved.has(post.id),
       isReposted: flags.reposted.has(post.id),

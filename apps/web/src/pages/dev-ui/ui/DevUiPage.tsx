@@ -116,10 +116,10 @@ export function DevUiPage() {
         <Avatar src={null} alt="" size="xs" />
         <Avatar src={null} alt="" size="sm" />
         <Avatar src={null} alt="" size="md" />
-        <Avatar src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200" alt="alex" size="lg" ring="unseen" />
-        <Avatar src="https://images.unsplash.com/photo-1517841905240-472988babdf9?w=200" alt="sarah" size="lg" ring="seen" />
-        <Avatar src="https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?w=200" alt="travel" size="lg" ring="close-friends" />
-        <Avatar src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=300" alt="alex" size="2xl" />
+        <Avatar src="https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=200" alt="alex" size="lg" ring="unseen" />
+        <Avatar src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=200" alt="sarah" size="lg" ring="seen" />
+        <Avatar src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=200" alt="travel" size="lg" ring="close-friends" />
+        <Avatar src="https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=300" alt="alex" size="2xl" />
       </Section>
 
       <Section title="Badges & formatting">
@@ -218,7 +218,7 @@ export function DevUiPage() {
 
       <Modal open={modal === "dialog"} onClose={() => setModal("none")} size="sm" ariaLabel="Отменить подписку?">
         <div className="flex flex-col items-center gap-3 px-8 pb-4 pt-8 text-center">
-          <Avatar src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200" alt="" size="xl" />
+          <Avatar src="https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=200" alt="" size="xl" />
           <p className="text-sm">Отменить подписку на @alex_dev?</p>
         </div>
         <ModalAction tone="danger" onClick={() => setModal("none")}>

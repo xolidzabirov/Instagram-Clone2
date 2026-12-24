@@ -13,10 +13,11 @@ interface ProfileOptionsDialogProps {
   /** Open straight on the block / unblock confirmation (the "Unblock" button on a blocked profile) */
   confirmOnly?: boolean;
   onClose: () => void;
+  onReport?: () => void;
 }
 
 /** The "…" menu on someone else's profile: block, restrict, report, copy link */
-export function ProfileOptionsDialog({ target, blocking, confirmOnly = false, onClose }: ProfileOptionsDialogProps) {
+export function ProfileOptionsDialog({ target, blocking, confirmOnly = false, onClose, onReport }: ProfileOptionsDialogProps) {
   const t = useTranslations("relationship");
   const follow = useTranslations("follow");
   const common = useTranslations("common");
@@ -83,8 +84,12 @@ export function ProfileOptionsDialog({ target, blocking, confirmOnly = false, on
       <ModalAction
         tone="danger"
         onClick={() => {
-          toast(t("reported"));
           onClose();
+          if (onReport) {
+            onReport();
+          } else {
+            toast(t("reported"));
+          }
         }}
       >
         {t("report")}

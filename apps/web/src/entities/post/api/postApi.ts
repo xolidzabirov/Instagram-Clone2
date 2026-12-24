@@ -2,6 +2,8 @@ import type {
   CreatePostInput,
   FeedItem,
   FeedMode,
+  MapPostMarker,
+  MapPostsQuery,
   Paginated,
   Post,
   PostPreview,
@@ -17,6 +19,12 @@ export const postApi = {
     const url = tab === "saved" ? "/users/me/saved" : `/users/${encodeURIComponent(username)}/${tab}`;
     return http.get<Paginated<PostPreview>>(url, { params: { cursor, limit: 24 } }).then((res) => res.data);
   },
+  drafts: (cursor?: string) =>
+    http.get<Paginated<PostPreview>>("/posts/drafts", { params: { cursor, limit: 24 } }).then((res) => res.data),
+  publishDraft: (id: string) => http.post<Post>(`/posts/${id}/publish`).then((res) => res.data),
+  reorder: (postIds: string[]) => http.patch("/posts/reorder", { postIds }).then(() => undefined),
+  mapPosts: (params: MapPostsQuery) =>
+    http.get<MapPostMarker[]>("/map/posts", { params }).then((res) => res.data),
   feed: (mode: FeedMode, cursor?: string) =>
     http.get<Paginated<FeedItem>>("/feed", { params: { mode, cursor, limit: 10 } }).then((res) => res.data),
   get: (id: string) => http.get<Post>(`/posts/${id}`).then((res) => res.data),

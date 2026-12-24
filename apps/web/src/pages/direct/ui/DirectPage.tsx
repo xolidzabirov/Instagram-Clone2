@@ -1,379 +1,674 @@
 "use client";
 
-import { useState } from "react";
-import { FiEdit, FiPhone, FiVideo, FiInfo, FiSmile, FiImage, FiHeart } from "react-icons/fi";
-import { Avatar as UserAvatar } from "@/shared/ui";
-import { useSession } from "@/entities/session";
-
-interface Message {
-  id: string;
-  senderId: string;
-  text: string;
-  timestamp: string;
-  isMe: boolean;
-}
-
-interface Chat {
-  id: string;
-  user: {
-    id: string;
-    username: string;
-    fullName: string;
-    avatar: string;
-    isOnline: boolean;
-  };
-  lastMessage: string;
-  lastMessageTime: string;
-  unreadCount?: number;
-  messages: Message[];
-}
-
-const INITIAL_CHATS: Chat[] = [
-  {
-    id: "chat_1",
-    user: {
-      id: "u1",
-      username: "alex_dev",
-      fullName: "Alex",
-      avatar: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120",
-      isOnline: true,
-    },
-    lastMessage: "Привет! Как продвигается разработка клона Instagram?",
-    lastMessageTime: "12 мин.",
-    unreadCount: 1,
-    messages: [
-      {
-        id: "m1",
-        senderId: "u1",
-        text: "Привет! Как продвигается разработка клона Instagram?",
-        timestamp: "14:20",
-        isMe: false,
-      },
-      {
-        id: "m2",
-        senderId: "me",
-        text: "Отлично! Реализовал FSD архитектуру, сторис с таймером, создание постов с фильтрами и директ!",
-        timestamp: "14:22",
-        isMe: true,
-      },
-      {
-        id: "m3",
-        senderId: "u1",
-        text: "Круто! Архитектура выглядит очень надежно и чисто 🚀",
-        timestamp: "14:25",
-        isMe: false,
-      },
-    ],
-  },
-  {
-    id: "chat_2",
-    user: {
-      id: "u2",
-      username: "sarah_design",
-      fullName: "Sarah Designer",
-      avatar: "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=120",
-      isOnline: false,
-    },
-    lastMessage: "Отправила новые макеты в фигму",
-    lastMessageTime: "2 ч.",
-    messages: [
-      {
-        id: "m21",
-        senderId: "u2",
-        text: "Привет! Отправила новые макеты в фигму, посмотри когда будет время",
-        timestamp: "12:15",
-        isMe: false,
-      },
-    ],
-  },
-  {
-    id: "chat_3",
-    user: {
-      id: "u3",
-      username: "travel_world",
-      fullName: "Travel World",
-      avatar: "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?w=120",
-      isOnline: true,
-    },
-    lastMessage: "Увидимся в горах на выходных! 🏔️",
-    lastMessageTime: "Вчера",
-    messages: [
-      {
-        id: "m31",
-        senderId: "u3",
-        text: "Увидимся в горах на выходных! 🏔️",
-        timestamp: "Вчера",
-        isMe: false,
-      },
-    ],
-  },
-];
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import type { ConversationPreview, UserPreview } from "@ig/shared";
+import { useSessionStore } from "@/entities/session";
+import { usePostStore } from "@/entities/post";
+import {
+  ConversationItem,
+  MessageBubble,
+  NotesBar,
+  useAcceptConversationRequest,
+  useConversation,
+  useConversations,
+  useCreateConversation,
+  useDirectStore,
+  useMarkRead,
+  useMessages,
+  useRealtimeDirect,
+  useSendMessage,
+} from "@/entities/direct";
+import { useSearch } from "@/features/search";
+import { Avatar, Modal, Spinner, toast } from "@/shared/ui";
+import { connectSocket } from "@/shared/api";
+import {
+  ChevronLeftIcon,
+  CloseIcon,
+  CreateIcon,
+  HeartIcon,
+  InfoIcon,
+  SearchIcon,
+  ShareIcon,
+} from "@/shared/ui/icons";
 
 export function DirectPage() {
-  const user = useSession();
-  const [chats, setChats] = useState<Chat[]>(INITIAL_CHATS);
-  const [activeChatId, setActiveChatId] = useState<string>("chat_1");
-  const [inputMessage, setInputMessage] = useState("");
+  const router = useRouter();
+  const params = useParams();
+  const sessionUser = useSessionStore((s) => s.user);
+  const openPostDetail = usePostStore((s) => s.openPostDetail);
 
-  const activeChat = chats.find((c) => c.id === activeChatId) || chats[0];
+  const activeIdFromParams = typeof params?.id === "string" ? params.id : null;
+  const storeActiveId = useDirectStore((s) => s.activeConversationId);
+  const setActiveConversationId = useDirectStore((s) => s.setActiveConversationId);
+  const replyingTo = useDirectStore((s) => s.replyingTo);
+  const setReplyingTo = useDirectStore((s) => s.setReplyingTo);
+  const typingMap = useDirectStore((s) => s.typingMap);
 
-  const handleSendMessage = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!inputMessage.trim() || !activeChat) return;
+  const activeId = activeIdFromParams || storeActiveId;
 
-    const newMsg: Message = {
-      id: `msg_${Date.now()}`,
-      senderId: "me",
-      text: inputMessage.trim(),
-      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-      isMe: true,
-    };
+  // Realtime listener for direct messages
+  useRealtimeDirect(activeId);
 
-    setChats((prev) =>
-      prev.map((c) => {
-        if (c.id === activeChat.id) {
-          return {
-            ...c,
-            lastMessage: newMsg.text,
-            lastMessageTime: "Сейчас",
-            unreadCount: 0,
-            messages: [...c.messages, newMsg],
-          };
-        }
-        return c;
-      })
+  // Folder tabs: "primary" | "requests"
+  const [folder, setFolder] = useState<"primary" | "requests">("primary");
+  const [filterQuery, setFilterQuery] = useState("");
+  const [isNewChatModalOpen, setIsNewChatModalOpen] = useState(false);
+
+  // Conversations list
+  const {
+    data: convsData,
+    isLoading: isLoadingConvs,
+    hasNextPage: hasNextConvs,
+    fetchNextPage: fetchNextConvs,
+    isFetchingNextPage: isFetchingNextConvs,
+  } = useConversations(folder);
+
+  const allConversations = useMemo(
+    () => convsData?.pages.flatMap((page) => page.items) ?? [],
+    [convsData]
+  );
+
+  const filteredConversations = useMemo(() => {
+    if (!filterQuery.trim()) return allConversations;
+    const q = filterQuery.toLowerCase();
+    return allConversations.filter((c) => {
+      const name = c.title || c.otherParticipant?.fullName || c.otherParticipant?.username || "";
+      return name.toLowerCase().includes(q);
+    });
+  }, [allConversations, filterQuery]);
+
+  // Active conversation detail
+  const { data: activeConvDetail } = useConversation(activeId);
+
+  // Active messages list
+  const {
+    data: messagesData,
+    isLoading: isLoadingMessages,
+    hasNextPage: hasNextMessages,
+    fetchNextPage: fetchNextMessages,
+    isFetchingNextPage: isFetchingNextMessages,
+  } = useMessages(activeId);
+
+  // Reverse messages for chronological view (older at top, newer at bottom)
+  const messages = useMemo(() => {
+    const raw = messagesData?.pages.flatMap((p) => p.items) ?? [];
+    return [...raw].reverse();
+  }, [messagesData]);
+
+  // Mutations
+  const sendMessageMutation = useSendMessage();
+  const createConvMutation = useCreateConversation();
+  const acceptRequestMutation = useAcceptConversationRequest();
+  const markReadMutation = useMarkRead();
+
+  // Scroll to bottom & auto read
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const [inputText, setInputText] = useState("");
+  const [showSchedulePicker, setShowSchedulePicker] = useState(false);
+  const [scheduledAt, setScheduledAt] = useState("");
+  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Mark latest message as read when conversation is open
+  useEffect(() => {
+    if (!activeId || messages.length === 0) return;
+    const lastMsg = messages[messages.length - 1];
+    if (lastMsg && lastMsg.senderId !== sessionUser?.id) {
+      markReadMutation.mutate({ conversationId: activeId, messageId: lastMsg.id });
+    }
+  }, [activeId, messages, sessionUser?.id, markReadMutation]);
+
+  // Scroll to bottom on new message
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages.length, activeId]);
+
+  const handleSelectConversation = (conv: ConversationPreview) => {
+    setActiveConversationId(conv.id);
+    router.push(`/direct/${conv.id}`);
+  };
+
+  const handleBackToList = () => {
+    setActiveConversationId(null);
+    router.push("/direct");
+  };
+
+  const handleInputChange = (text: string) => {
+    setInputText(text);
+
+    // Emit typing indicator to socket
+    if (!activeId) return;
+    const socket = connectSocket();
+
+    socket.emit("typing", { conversationId: activeId, isTyping: true });
+
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+    }
+    typingTimeoutRef.current = setTimeout(() => {
+      socket.emit("typing", { conversationId: activeId, isTyping: false });
+    }, 2000);
+  };
+
+  const handleSendMessage = () => {
+    if (!activeId || (!inputText.trim() && !replyingTo)) return;
+
+    const textToSend = inputText.trim();
+    const parsedSchedule = scheduledAt ? new Date(scheduledAt) : null;
+    const validFutureSchedule =
+      parsedSchedule && !Number.isNaN(parsedSchedule.getTime()) && parsedSchedule.getTime() > Date.now()
+        ? parsedSchedule.toISOString()
+        : undefined;
+
+    setInputText("");
+    setScheduledAt("");
+    setShowSchedulePicker(false);
+
+    sendMessageMutation.mutate(
+      {
+        conversationId: activeId,
+        body: {
+          clientId: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          type: "TEXT",
+          text: textToSend,
+          replyToId: replyingTo?.id,
+          scheduledAt: validFutureSchedule,
+        },
+      },
+      {
+        onSuccess: () => {
+          if (validFutureSchedule) {
+            toast("Сообщение запланировано");
+          }
+        },
+      }
     );
 
-    setInputMessage("");
+    setReplyingTo(null);
+
+    // Stop typing indicator
+    const socket = connectSocket();
+    socket.emit("typing", { conversationId: activeId, isTyping: false });
   };
 
   const handleSendHeart = () => {
-    if (!activeChat) return;
-    const newMsg: Message = {
-      id: `msg_${Date.now()}`,
-      senderId: "me",
-      text: "❤️",
-      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-      isMe: true,
-    };
+    if (!activeId) return;
+    sendMessageMutation.mutate({
+      conversationId: activeId,
+      body: {
+        clientId: `heart_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        type: "TEXT",
+        text: "❤️",
+      },
+    });
+  };
 
-    setChats((prev) =>
-      prev.map((c) => {
-        if (c.id === activeChat.id) {
-          return {
-            ...c,
-            lastMessage: "❤️",
-            lastMessageTime: "Сейчас",
-            messages: [...c.messages, newMsg],
-          };
-        }
-        return c;
-      })
+  const handleStartChat = (targetUserId: string) => {
+    createConvMutation.mutate(
+      { participantIds: [targetUserId] },
+      {
+        onSuccess: (newConv) => {
+          setActiveConversationId(newConv.id);
+          router.push(`/direct/${newConv.id}`);
+        },
+      }
     );
   };
 
+  // Identify current conversation details
+  const activeConv =
+    allConversations.find((c) => c.id === activeId) || activeConvDetail;
+  const otherUser = activeConv?.otherParticipant;
+  const title =
+    activeConv?.title || otherUser?.fullName || otherUser?.username || "Чат";
+  const avatar = activeConv?.avatarUrl || otherUser?.avatar || null;
+  const isOnline = Boolean(activeConv?.isOnline);
+
+  const activeTypingUsers = activeId ? typingMap[activeId] ?? [] : [];
+
   return (
-    <>
-      <div className="w-full max-w-[975px] h-screen p-4 flex">
-        <div className="w-full h-full border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden flex bg-white dark:bg-zinc-950 shadow-sm">
-          {/* Left Chat List Panel */}
-          <div className="w-80 md:w-96 border-r border-zinc-200 dark:border-zinc-800 flex flex-col flex-shrink-0">
-            {/* Header */}
-            <div className="p-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
-              <h2 className="font-bold text-lg tracking-tight">
-                {user?.username || "alex_dev"}
-              </h2>
+    <div className="flex h-[calc(100vh-60px)] md:h-screen w-full bg-background overflow-hidden">
+      {/* ─── Left Column: Conversations List ─── */}
+      <div
+        className={`w-full md:w-[380px] lg:w-[420px] h-full flex flex-col border-r border-separator shrink-0 ${
+          activeId ? "hidden md:flex" : "flex"
+        }`}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-separator shrink-0">
+          <div className="flex items-center gap-2">
+            <span className="text-xl font-bold tracking-tight text-foreground">
+              {sessionUser?.username ?? "Сообщения"}
+            </span>
+          </div>
+          <button
+            onClick={() => setIsNewChatModalOpen(true)}
+            className="p-2 hover:bg-secondary rounded-full transition-colors text-foreground"
+            title="Новое сообщение"
+          >
+            <CreateIcon className="size-6" />
+          </button>
+        </div>
+
+        {/* Notes Tray */}
+        <NotesBar
+          currentUserId={sessionUser?.id}
+          onSelectUser={(userId) => {
+            handleStartChat(userId);
+          }}
+        />
+
+        {/* Search input */}
+        <div className="px-4 py-2 border-b border-separator shrink-0">
+          <div className="relative flex items-center bg-secondary rounded-xl px-3 py-1.5">
+            <SearchIcon className="size-4 text-muted-foreground mr-2 shrink-0" />
+            <input
+              type="text"
+              value={filterQuery}
+              onChange={(e) => setFilterQuery(e.target.value)}
+              placeholder="Поиск сообщений..."
+              className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
+            />
+            {filterQuery && (
+              <button onClick={() => setFilterQuery("")}>
+                <CloseIcon className="size-3.5 text-muted-foreground hover:text-foreground" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Folders (Основные / Запросы) */}
+        <div className="flex border-b border-separator text-sm font-semibold shrink-0">
+          <button
+            onClick={() => setFolder("primary")}
+            className={`flex-1 py-3 text-center transition-colors border-b-2 ${
+              folder === "primary"
+                ? "border-foreground text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Основные
+          </button>
+          <button
+            onClick={() => setFolder("requests")}
+            className={`flex-1 py-3 text-center transition-colors border-b-2 ${
+              folder === "requests"
+                ? "border-foreground text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Запросы
+          </button>
+        </div>
+
+        {/* Conversations Scroll Area */}
+        <div className="flex-1 overflow-y-auto divide-y divide-separator/40">
+          {isLoadingConvs ? (
+            <div className="flex justify-center py-20">
+              <Spinner className="size-6 text-muted-foreground" />
+            </div>
+          ) : filteredConversations.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-20 text-muted-foreground text-sm px-6 text-center">
+              <span>{filterQuery ? "Ничего не найдено" : "Сообщений пока нет"}</span>
+              {!filterQuery && (
+                <button
+                  onClick={() => setIsNewChatModalOpen(true)}
+                  className="mt-3 text-primary text-xs font-semibold hover:underline"
+                >
+                  Начать переписку
+                </button>
+              )}
+            </div>
+          ) : (
+            filteredConversations.map((conv) => (
+              <ConversationItem
+                key={conv.id}
+                conversation={conv}
+                isActive={conv.id === activeId}
+                currentUserId={sessionUser?.id}
+                onClick={() => handleSelectConversation(conv)}
+              />
+            ))
+          )}
+
+          {/* Infinite scroll loader */}
+          {hasNextConvs && (
+            <div className="p-3 flex justify-center">
               <button
-                className="p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-full transition-colors"
-                aria-label="Новое сообщение"
+                onClick={() => void fetchNextConvs()}
+                disabled={isFetchingNextConvs}
+                className="text-xs text-muted-foreground hover:text-foreground font-medium"
               >
-                <FiEdit className="w-5 h-5" />
+                {isFetchingNextConvs ? "Загрузка..." : "Загрузить ещё"}
               </button>
             </div>
+          )}
+        </div>
+      </div>
 
-            {/* Chat items */}
-            <div className="flex-1 overflow-y-auto">
-              <div className="p-3 text-xs font-semibold text-zinc-500 uppercase tracking-wider">
-                Сообщения
+      {/* ─── Right Column: Chat Thread or Empty State ─── */}
+      <div
+        className={`flex-1 h-full flex flex-col bg-background ${
+          !activeId ? "hidden md:flex" : "flex"
+        }`}
+      >
+        {activeId ? (
+          <>
+            {/* Chat Top Header */}
+            <div className="h-16 px-4 md:px-6 flex items-center justify-between border-b border-separator shrink-0 bg-background/95 backdrop-blur z-10">
+              <div className="flex items-center gap-3">
+                {/* Mobile Back Button */}
+                <button
+                  onClick={handleBackToList}
+                  className="p-1 hover:bg-secondary rounded-full md:hidden text-foreground"
+                >
+                  <ChevronLeftIcon className="size-6" />
+                </button>
+
+                <div className="relative shrink-0">
+                  <Avatar src={avatar ?? null} alt={title} size="md" />
+                  {isOnline && (
+                    <span className="absolute bottom-0 right-0 size-3 rounded-full bg-emerald-500 border-2 border-background" />
+                  )}
+                </div>
+
+                <div className="flex flex-col">
+                  <span className="text-sm font-semibold text-foreground leading-tight">
+                    {title}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {isOnline ? "В сети" : "Был(а) недавно"}
+                  </span>
+                </div>
               </div>
-              {chats.map((chat) => {
-                const isActive = chat.id === activeChatId;
-                return (
-                  <div
-                    key={chat.id}
-                    onClick={() => {
-                      setActiveChatId(chat.id);
-                      setChats((prev) =>
-                        prev.map((c) =>
-                          c.id === chat.id ? { ...c, unreadCount: 0 } : c
-                        )
-                      );
-                    }}
-                    className={`flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors ${
-                      isActive
-                        ? "bg-zinc-100 dark:bg-zinc-900"
-                        : "hover:bg-zinc-50 dark:hover:bg-zinc-900/50"
-                    }`}
-                  >
-                    <div className="relative">
-                      <UserAvatar
-                        src={chat.user.avatar}
-                        alt={chat.user.username}
-                        size="md"
-                      />
-                      {chat.user.isOnline && (
-                        <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white dark:border-zinc-950 rounded-full" />
-                      )}
-                    </div>
 
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold truncate">
-                        {chat.user.username}
-                      </p>
-                      <p className="text-xs text-zinc-500 truncate mt-0.5">
-                        {chat.lastMessage}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-col items-end gap-1 flex-shrink-0">
-                      <span className="text-[11px] text-zinc-400">
-                        {chat.lastMessageTime}
-                      </span>
-                      {chat.unreadCount && chat.unreadCount > 0 ? (
-                        <span className="w-2 h-2 rounded-full bg-blue-500" />
-                      ) : null}
-                    </div>
-                  </div>
-                );
-              })}
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    if (otherUser) {
+                      router.push(`/${otherUser.username}`);
+                    }
+                  }}
+                  className="p-2 hover:bg-secondary rounded-full text-muted-foreground hover:text-foreground transition-colors"
+                  title="Информация"
+                >
+                  <InfoIcon className="size-5" />
+                </button>
+              </div>
             </div>
-          </div>
 
-          {/* Right Chat Thread Panel */}
-          {activeChat ? (
-            <div className="flex-1 flex flex-col h-full bg-white dark:bg-zinc-950">
-              {/* Chat Top Header */}
-              <div className="p-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <UserAvatar
-                    src={activeChat.user.avatar}
-                    alt={activeChat.user.username}
-                    size="sm"
-                  />
-                  <div>
-                    <h3 className="font-semibold text-sm">
-                      {activeChat.user.username}
-                    </h3>
-                    <p className="text-[11px] text-zinc-400">
-                      {activeChat.user.isOnline ? "В сети" : "Был(-а) недавно"}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 text-zinc-700 dark:text-zinc-300">
-                  <button className="p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-full transition-colors">
-                    <FiPhone className="w-5 h-5" />
-                  </button>
-                  <button className="p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-full transition-colors">
-                    <FiVideo className="w-5 h-5" />
-                  </button>
-                  <button className="p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-full transition-colors">
-                    <FiInfo className="w-5 h-5" />
-                  </button>
-                </div>
+            {/* Request banner if in requests folder */}
+            {folder === "requests" && (
+              <div className="bg-secondary/70 p-3 flex items-center justify-between border-b border-separator text-xs">
+                <span>Этот пользователь отправил вам запрос на переписку.</span>
+                <button
+                  onClick={() => acceptRequestMutation.mutate(activeId)}
+                  className="px-3 py-1 bg-primary text-primary-foreground font-semibold rounded-lg hover:opacity-90"
+                >
+                  Принять
+                </button>
               </div>
+            )}
 
-              {/* Messages Body */}
-              <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
-                {/* Chat User Info Intro */}
-                <div className="flex flex-col items-center justify-center py-6 gap-2 border-b border-zinc-100 dark:border-zinc-900 mb-2">
-                  <UserAvatar
-                    src={activeChat.user.avatar}
-                    alt={activeChat.user.username}
-                    size="2xl"
-                  />
-                  <h4 className="font-bold text-base">{activeChat.user.fullName}</h4>
-                  <p className="text-xs text-zinc-400">@{activeChat.user.username} • Instagram</p>
-                  <button className="mt-1 px-4 py-1.5 bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold rounded-lg hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors">
-                    Смотреть профиль
+            {/* Messages Scroll Area */}
+            <div
+              ref={messagesContainerRef}
+              className="flex-1 overflow-y-auto px-4 md:px-6 py-4 flex flex-col justify-start"
+            >
+              {/* Load older messages button / spinner */}
+              {hasNextMessages && (
+                <div className="w-full flex justify-center py-2 shrink-0">
+                  <button
+                    onClick={() => void fetchNextMessages()}
+                    disabled={isFetchingNextMessages}
+                    className="text-xs text-muted-foreground hover:text-foreground py-1 px-3 rounded-full bg-secondary"
+                  >
+                    {isFetchingNextMessages ? <Spinner className="size-4" /> : "Загрузить ранее"}
                   </button>
                 </div>
+              )}
 
-                {/* Messages */}
-                {activeChat.messages.map((msg) => (
-                  <div
+              {isLoadingMessages ? (
+                <div className="flex justify-center my-auto py-10">
+                  <Spinner className="size-6 text-muted-foreground" />
+                </div>
+              ) : messages.length === 0 ? (
+                <div className="flex flex-col items-center justify-center my-auto py-10 text-muted-foreground text-sm text-center">
+                  <Avatar src={avatar ?? null} alt={title} size="xl" />
+                  <span className="font-semibold text-base text-foreground mt-3">{title}</span>
+                  <span className="text-xs mt-1">Отправьте первое сообщение</span>
+                </div>
+              ) : (
+                messages.map((msg) => (
+                  <MessageBubble
                     key={msg.id}
-                    className={`flex flex-col ${
-                      msg.isMe ? "items-end" : "items-start"
-                    }`}
-                  >
-                    <div
-                      className={`max-w-[70%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed ${
-                        msg.isMe
-                          ? "bg-blue-600 text-white rounded-br-sm"
-                          : "bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 rounded-bl-sm"
-                      }`}
-                    >
-                      {msg.text}
-                    </div>
-                    <span className="text-[10px] text-zinc-400 mt-1 px-1">
-                      {msg.timestamp}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Input Bar */}
-              <form
-                onSubmit={handleSendMessage}
-                className="p-4 border-t border-zinc-200 dark:border-zinc-800 flex items-center gap-3"
-              >
-                <div className="flex-1 flex items-center gap-2 px-4 py-2.5 rounded-full border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900">
-                  <button
-                    type="button"
-                    className="text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
-                    aria-label="Эмодзи"
-                  >
-                    <FiSmile className="w-5 h-5" />
-                  </button>
-                  <input
-                    type="text"
-                    value={inputMessage}
-                    onChange={(e) => setInputMessage(e.target.value)}
-                    placeholder="Напишите сообщение..."
-                    className="flex-1 bg-transparent text-sm focus:outline-none"
+                    message={msg}
+                    currentUserId={sessionUser?.id}
+                    onOpenPost={openPostDetail}
                   />
-                  <button
-                    type="button"
-                    className="text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
-                    aria-label="Изображение"
-                  >
-                    <FiImage className="w-5 h-5" />
-                  </button>
-                </div>
+                ))
+              )}
 
-                {inputMessage.trim() ? (
+              {/* Typing indicator */}
+              {activeTypingUsers.length > 0 && (
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground italic my-1 animate-pulse">
+                  <span>Печатает...</span>
+                </div>
+              )}
+
+              <div ref={messagesEndRef} />
+            </div>
+
+            {/* Reply Banner */}
+            {replyingTo && (
+              <div className="px-4 py-2 bg-secondary/80 border-t border-separator flex items-center justify-between text-xs text-foreground">
+                <div className="flex items-center gap-2 truncate">
+                  <span className="font-semibold text-muted-foreground">Ответ для:</span>
+                  <span className="truncate max-w-[300px]">
+                    {replyingTo.text ?? "Сообщение"}
+                  </span>
+                </div>
+                <button
+                  onClick={() => setReplyingTo(null)}
+                  className="p-1 hover:bg-secondary rounded-full"
+                >
+                  <CloseIcon className="size-3.5" />
+                </button>
+              </div>
+            )}
+
+            {/* Input Bar */}
+            <div className="p-3 md:p-4 border-t border-separator bg-background shrink-0 space-y-2">
+              {showSchedulePicker && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-separator bg-secondary/40 px-3 py-2 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-muted-foreground">Отправить позже:</span>
+                    <input
+                      type="datetime-local"
+                      value={scheduledAt}
+                      onChange={(e) => setScheduledAt(e.target.value)}
+                      className="rounded border border-separator bg-background px-2 py-1 text-xs text-foreground outline-none"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const d = new Date(Date.now() + 5 * 60 * 1000);
+                        d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+                        setScheduledAt(d.toISOString().slice(0, 16));
+                      }}
+                      className="rounded border border-separator px-2 py-0.5 hover:bg-secondary"
+                    >
+                      +5 мин
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScheduledAt("");
+                        setShowSchedulePicker(false);
+                      }}
+                      className="rounded px-2 py-0.5 text-muted-foreground hover:text-foreground"
+                    >
+                      Сбросить
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 bg-secondary/60 rounded-full px-4 py-2 border border-border/50 focus-within:border-foreground/40 transition-colors">
+                <button
+                  type="button"
+                  onClick={() => setShowSchedulePicker((v) => !v)}
+                  className={`p-1 rounded-full transition-colors text-sm ${
+                    scheduledAt ? "text-primary font-semibold" : "text-muted-foreground hover:text-foreground"
+                  }`}
+                  title="Запланировать отправку"
+                >
+                  🕒
+                </button>
+                <input
+                  type="text"
+                  value={inputText}
+                  onChange={(e) => handleInputChange(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSendMessage();
+                    }
+                  }}
+                  placeholder={scheduledAt ? "Сообщение будет отправлено по расписанию..." : "Напишите сообщение..."}
+                  className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
+                />
+
+                {inputText.trim() ? (
                   <button
-                    type="submit"
-                    className="text-blue-500 hover:text-blue-600 font-semibold text-sm px-2"
+                    onClick={handleSendMessage}
+                    disabled={sendMessageMutation.isPending}
+                    className="text-primary font-semibold text-sm hover:opacity-80 transition-opacity p-1"
                   >
-                    Отправить
+                    {scheduledAt ? "Запланировать" : "Отправить"}
                   </button>
                 ) : (
                   <button
-                    type="button"
                     onClick={handleSendHeart}
-                    className="text-zinc-500 hover:text-red-500 transition-colors p-2"
-                    aria-label="Отправить лайк"
+                    className="p-1 text-rose-500 hover:scale-110 active:scale-90 transition-transform"
+                    title="Отправить сердечко"
                   >
-                    <FiHeart className="w-6 h-6 hover:fill-red-500" />
+                    <HeartIcon filled className="size-5" />
                   </button>
                 )}
-              </form>
+              </div>
             </div>
-          ) : null}
+          </>
+        ) : (
+          /* Empty State when no conversation selected */
+          <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-foreground">
+            <div className="size-24 rounded-full border-2 border-foreground flex items-center justify-center mb-4">
+              <ShareIcon className="size-12 stroke-[1.5]" />
+            </div>
+            <h2 className="text-xl font-bold tracking-tight mb-2">Ваши сообщения</h2>
+            <p className="text-sm text-muted-foreground max-w-sm mb-6">
+              Отправляйте личные сообщения и фотографии друзьям или группам в безопасном зашифрованном Direct.
+            </p>
+            <button
+              onClick={() => setIsNewChatModalOpen(true)}
+              className="px-5 py-2.5 bg-primary text-primary-foreground text-sm font-semibold rounded-lg hover:opacity-90 transition-opacity"
+            >
+              Отправить сообщение
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* New Chat Modal */}
+      {isNewChatModalOpen && (
+        <NewChatDialog
+          isOpen={isNewChatModalOpen}
+          onClose={() => setIsNewChatModalOpen(false)}
+          onSelectUser={(user) => {
+            setIsNewChatModalOpen(false);
+            handleStartChat(user.id);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+interface NewChatDialogProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSelectUser: (user: UserPreview) => void;
+}
+
+function NewChatDialog({ isOpen, onClose, onSelectUser }: NewChatDialogProps) {
+  const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query.trim()), 300);
+    return () => clearTimeout(t);
+  }, [query]);
+
+  const { data: searchResults, isLoading } = useSearch({
+    q: debouncedQuery,
+    type: "users",
+    limit: 20,
+  });
+
+  const users = searchResults?.users ?? [];
+
+  return (
+    <Modal open={isOpen} onClose={onClose} title="Новое сообщение">
+      <div className="flex flex-col h-[400px]">
+        {/* Search Input */}
+        <div className="flex items-center gap-2 p-3 border-b border-separator">
+          <span className="text-sm font-semibold text-foreground shrink-0">Кому:</span>
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Поиск..."
+            className="w-full bg-transparent text-sm text-foreground outline-none"
+            autoFocus
+          />
+        </div>
+
+        {/* User Search Results */}
+        <div className="flex-1 overflow-y-auto divide-y divide-separator/30 py-2">
+          {isLoading ? (
+            <div className="flex justify-center py-10">
+              <Spinner className="size-6 text-muted-foreground" />
+            </div>
+          ) : users.length === 0 ? (
+            <div className="flex justify-center py-10 text-xs text-muted-foreground">
+              {query ? "Пользователи не найдены" : "Введите имя или никнейм пользователя"}
+            </div>
+          ) : (
+            users.map((u) => (
+              <button
+                key={u.id}
+                onClick={() => onSelectUser(u)}
+                className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-secondary/60 transition-colors"
+              >
+                <Avatar src={u.avatar ?? null} alt={u.username} size="md" />
+                <div className="flex flex-col min-w-0">
+                  <span className="text-sm font-semibold text-foreground truncate">
+                    {u.username}
+                  </span>
+                  {u.fullName && (
+                    <span className="text-xs text-muted-foreground truncate">
+                      {u.fullName}
+                    </span>
+                  )}
+                </div>
+              </button>
+            ))
+          )}
         </div>
       </div>
-    </>
+    </Modal>
   );
 }

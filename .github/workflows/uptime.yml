@@ -1,0 +1,15 @@
+name: Uptime & Health Check
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+jobs:
+  healthcheck:
+    if: ${{ vars.API_HEALTH_URL != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check API readiness endpoint
+        run: |
+          curl --fail --silent --show-error --max-time 15 "${{ vars.API_HEALTH_URL }}"

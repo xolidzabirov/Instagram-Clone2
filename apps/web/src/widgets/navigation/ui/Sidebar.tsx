@@ -7,6 +7,7 @@ import { useTranslations } from "@/shared/i18n";
 import { cn } from "@/shared/lib";
 import {
   Avatar,
+  CountBadge,
   CreateIcon,
   ExploreIcon,
   HeartIcon,
@@ -17,6 +18,7 @@ import {
   ReelsIcon,
   SearchIcon,
 } from "@/shared/ui";
+import { useUnreadCount } from "@/entities/notification";
 import { useNavigation, type NavSection } from "../model/useNavigation";
 import { MoreMenu } from "./MoreMenu";
 import { navIconClass, navItemClass, NavLabel } from "./NavItem";
@@ -25,6 +27,7 @@ import { navIconClass, navItemClass, NavLabel } from "./NavItem";
 export function Sidebar() {
   const t = useTranslations("nav");
   const { active, activePanel, togglePanel, closePanel, createPost, avatar, profileHref } = useNavigation();
+  const { data: unread } = useUnreadCount();
   const collapsed = activePanel !== null;
 
   const link = (section: NavSection, href: string, icon: (filled: boolean) => ReactNode) => {
@@ -82,8 +85,18 @@ export function Sidebar() {
         {panelButton("search", (filled) => <SearchIcon filled={filled} className={navIconClass} />)}
         {link("explore", ROUTES.explore, (filled) => <ExploreIcon filled={filled} className={navIconClass} />)}
         {link("reels", ROUTES.reels, (filled) => <ReelsIcon filled={filled} className={navIconClass} />)}
-        {link("messages", ROUTES.direct, (filled) => <MessagesIcon filled={filled} className={navIconClass} />)}
-        {panelButton("notifications", (filled) => <HeartIcon filled={filled} className={navIconClass} />)}
+        {link("messages", ROUTES.direct, (filled) => (
+          <div className="relative">
+            <MessagesIcon filled={filled} className={navIconClass} />
+            <CountBadge count={unread?.messages ?? 0} />
+          </div>
+        ))}
+        {panelButton("notifications", (filled) => (
+          <div className="relative">
+            <HeartIcon filled={filled} className={navIconClass} />
+            <CountBadge count={unread?.notifications ?? 0} />
+          </div>
+        ))}
         <button type="button" onClick={createPost} aria-label={t("create")} className={navItemClass}>
           <CreateIcon className={navIconClass} />
           <NavLabel collapsed={collapsed}>{t("create")}</NavLabel>

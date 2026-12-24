@@ -1,66 +1,116 @@
 "use client";
 
-import { useState } from "react";
-import { FiSmile } from "react-icons/fi";
-import { useCommentStore } from "@/entities/comment";
-import { usePostStore } from "@/entities/post";
-import { mockCurrentUser } from "@/entities/user";
+import { useEffect, useRef, useState } from "react";
+import type { Comment } from "@ig/shared";
+import { useTranslations } from "@/shared/i18n";
+import { CloseIcon, Spinner } from "@/shared/ui";
+import { cn } from "@/shared/lib";
+import { useAddComment } from "../model/useAddComment";
 
-const QUICK_EMOJIS = ["❤️", "🔥", "👏", "😍", "🙌", "✨"];
+const QUICK_EMOJIS = ["❤️", "🙌", "🔥", "👏", "😢", "😍", "😮", "😂"];
 
 interface AddCommentFormProps {
   postId: string;
+  replyTo?: Comment | null;
+  onCancelReply?: () => void;
+  onSuccess?: () => void;
+  autoFocus?: boolean;
+  className?: string;
 }
 
-export function AddCommentForm({ postId }: AddCommentFormProps) {
-  const addComment = useCommentStore((s) => s.addComment);
-  const incrementCommentsCount = usePostStore((s) => s.incrementCommentsCount);
-  const [commentInput, setCommentInput] = useState<string>("");
+export function AddCommentForm({
+  postId,
+  replyTo,
+  onCancelReply,
+  onSuccess,
+  autoFocus = false,
+  className,
+}: AddCommentFormProps) {
+  const t = useTranslations("comments");
+  const [text, setText] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const addMutation = useAddComment(postId);
+
+  useEffect(() => {
+    if (replyTo && inputRef.current) {
+      inputRef.current.focus();
+    }
+  }, [replyTo]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!commentInput.trim()) return;
-    addComment(postId, commentInput, mockCurrentUser);
-    incrementCommentsCount(postId);
-    setCommentInput("");
+    const trimmed = text.trim();
+    if (!trimmed || addMutation.isPending) return;
+
+    addMutation.mutate(
+      { text: trimmed, parentId: replyTo?.id ?? null },
+      {
+        onSuccess: () => {
+          setText("");
+          onCancelReply?.();
+          onSuccess?.();
+        },
+      }
+    );
+  };
+
+  const handleAddEmoji = (emoji: string) => {
+    setText((prev) => prev + emoji);
+    inputRef.current?.focus();
   };
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="border-t border-zinc-200 dark:border-zinc-800 p-3 flex flex-col gap-2 bg-white dark:bg-black"
-    >
-      {/* Quick emoji row */}
-      <div className="flex items-center gap-2 text-base px-1">
-        {QUICK_EMOJIS.map((emoji) => (
+    <div className={cn("border-t border-separator bg-background", className)}>
+      {/* Reply-to header */}
+      {replyTo && (
+        <div className="flex items-center justify-between bg-control/50 px-4 py-1.5 text-xs text-muted">
+          <span>{t("replyingTo", { username: replyTo.author.username })}</span>
           <button
             type="button"
+            onClick={onCancelReply}
+            className="p-1 hover:text-foreground transition-colors"
+            aria-label={t("cancelReply")}
+          >
+            <CloseIcon className="size-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Quick emojis */}
+      <div className="flex items-center gap-3 px-4 pt-2.5 text-lg overflow-x-auto no-scrollbar">
+        {QUICK_EMOJIS.map((emoji) => (
+          <button
             key={emoji}
-            onClick={() => setCommentInput((prev) => prev + emoji)}
-            className="hover:scale-125 transition-transform"
+            type="button"
+            onClick={() => handleAddEmoji(emoji)}
+            className="hover:scale-125 transition-transform shrink-0"
           >
             {emoji}
           </button>
         ))}
       </div>
 
-      <div className="flex items-center gap-2">
-        <FiSmile className="w-5 h-5 text-zinc-400 flex-shrink-0" />
+      {/* Form */}
+      <form onSubmit={handleSubmit} className="flex items-center gap-3 px-4 py-2.5">
         <input
+          ref={inputRef}
           type="text"
-          value={commentInput}
-          onChange={(e) => setCommentInput(e.target.value)}
-          placeholder="Добавьте комментарий..."
-          className="w-full text-sm bg-transparent outline-none text-zinc-900 dark:text-zinc-100 placeholder-zinc-400"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={replyTo ? t("replyPlaceholder", { username: replyTo.author.username }) : t("addPlaceholder")}
+          autoFocus={autoFocus}
+          disabled={addMutation.isPending}
+          className="w-full text-sm bg-transparent outline-none text-foreground placeholder:text-muted disabled:opacity-50"
         />
+
         <button
           type="submit"
-          disabled={!commentInput.trim()}
-          className="text-sm font-semibold text-blue-500 hover:text-blue-600 disabled:opacity-30 disabled:hover:text-blue-500"
+          disabled={!text.trim() || addMutation.isPending}
+          className="text-sm font-semibold text-primary hover:opacity-80 disabled:opacity-30 disabled:hover:opacity-30 shrink-0 transition-opacity"
         >
-          Опубликовать
+          {addMutation.isPending ? <Spinner size="sm" /> : t("post")}
         </button>
-      </div>
-    </form>
+      </form>
+    </div>
   );
 }

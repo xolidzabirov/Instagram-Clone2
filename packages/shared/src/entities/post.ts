@@ -3,6 +3,7 @@
  */
 
 import type { UserPreview } from "./user";
+import type { AudioSummary } from "./audio";
 
 export type PostType = "POST" | "REEL";
 export type AspectRatio = "SQUARE" | "PORTRAIT_4_5" | "PORTRAIT_3_4" | "LANDSCAPE" | "VERTICAL_9_16";
@@ -23,6 +24,7 @@ export interface PostMediaItem {
   durationMs: number | null;
   blurhash: string | null;
   altText: string | null;
+  caption?: string | null;
   /** Image: "1080" | "640" | "320"; video: "mp4" | "poster" | "poster640" | "poster320" */
   urls: Record<string, string>;
   tags: PostTag[];
@@ -33,6 +35,8 @@ export interface LocationSummary {
   name: string;
   city: string | null;
   country: string | null;
+  lat?: number;
+  lng?: number;
 }
 
 export interface Post {
@@ -51,10 +55,13 @@ export interface Post {
   commentsDisabled: boolean;
   isPinned: boolean;
   isArchived: boolean;
+  isDraft?: boolean;
+  gridPosition?: number | null;
   /** Viewer state; false for guests */
   isLiked: boolean;
   isSaved: boolean;
   isReposted: boolean;
+  audio?: AudioSummary | null;
   createdAt: string;
   updatedAt: string;
 }

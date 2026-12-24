@@ -9,6 +9,7 @@ import {
   DropdownItem,
   DropdownLink,
   DropdownSeparator,
+  ExploreIcon,
   LogoutIcon,
   MenuIcon,
   SettingsIcon,
@@ -36,11 +37,14 @@ export function MoreMenu({ collapsed }: { collapsed: boolean }) {
         </button>
       )}
     >
-      <DropdownLink href={ROUTES.editProfile} icon={<SettingsIcon />}>
+      <DropdownLink href={ROUTES.settings} icon={<SettingsIcon />}>
         {t("menu.settings")}
       </DropdownLink>
       <DropdownLink href={username ? profileRoute(username, "saved") : ROUTES.profile} icon={<BookmarkIcon />}>
         {t("menu.saved")}
+      </DropdownLink>
+      <DropdownLink href={ROUTES.map} icon={<ExploreIcon />}>
+        {t("menu.map")}
       </DropdownLink>
       <ThemeToggleItem />
       <LanguageToggleItem />

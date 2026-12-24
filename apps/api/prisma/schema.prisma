@@ -424,6 +424,7 @@ model Post {
   hideLikes        Boolean     @default(false)
   commentsDisabled Boolean     @default(false)
   isArchived       Boolean     @default(false)
+  isDraft          Boolean     @default(false)
   pinnedAt         DateTime?   @db.Timestamptz(3)
   gridPosition     Int?
   audioId          String?     @db.Uuid

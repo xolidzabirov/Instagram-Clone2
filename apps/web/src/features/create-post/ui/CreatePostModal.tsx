@@ -118,9 +118,9 @@ function CreatePostDialog() {
     else if (step === "details") setStep("edit");
   };
 
-  const share = () => {
+  const share = (asDraft = false) => {
     setStep("sharing");
-    publish.publish({ slides, aspect, aspectRatio: isReel ? "VERTICAL_9_16" : aspectRatio, isReel, ...details });
+    publish.publish({ slides, aspect, aspectRatio: isReel ? "VERTICAL_9_16" : aspectRatio, isReel, ...details, isDraft: asDraft });
   };
 
   const title =
@@ -135,14 +135,16 @@ function CreatePostDialog() {
               ? t("reelTitle")
               : t("detailsTitle")
             : publish.isSuccess
-              ? t("sharedTitle")
+              ? publish.data.isDraft
+                ? t("draftSavedTitle")
+                : t("sharedTitle")
               : t("sharingTitle");
 
   const action =
     step === "crop" || step === "edit"
       ? { label: t("next"), onClick: () => setStep(step === "crop" ? "edit" : "details") }
       : step === "details"
-        ? { label: t("share"), onClick: share }
+        ? { label: t("share"), onClick: () => share(false) }
         : null;
 
   const withPanel = step === "edit" || step === "details";
@@ -177,7 +179,7 @@ function CreatePostDialog() {
 
         <div className="flex flex-col md:flex-row">
           <div className="relative size-[var(--area)] shrink-0 overflow-hidden">
-            {step === "select" && <SelectStep onFiles={(files) => void addFiles(files)} />}
+            {step === "select" && <SelectStep onFiles={(files) => void addFiles(files)} onPublished={close} />}
 
             {step === "crop" && slide && (
               <CropStep
@@ -211,7 +213,9 @@ function CreatePostDialog() {
                         <CheckIcon className="size-12 text-[#d62976]" />
                       </span>
                     </span>
-                    <p className="text-xl">{isReel ? t("reelShared") : t("shared")}</p>
+                    <p className="text-xl">
+                      {publish.data.isDraft ? t("draftSaved") : isReel ? t("reelShared") : t("shared")}
+                    </p>
                     <Link href={`/p/${publish.data.id}`} onClick={close} className="text-sm font-semibold text-primary">
                       {t("viewPost")}
                     </Link>
@@ -219,7 +223,7 @@ function CreatePostDialog() {
                 ) : publish.isError ? (
                   <>
                     <p className="max-w-xs text-sm text-muted">{t("failed")}</p>
-                    <Button size="sm" onClick={share}>
+                    <Button size="sm" onClick={() => share(false)}>
                       {t("retry")}
                     </Button>
                   </>
@@ -249,6 +253,10 @@ function CreatePostDialog() {
                   onAltText={(id, text) =>
                     setSlides((current) => current.map((item) => (item.id === id ? { ...item, altText: text } : item)))
                   }
+                  onSlideCaption={(id, text) =>
+                    setSlides((current) => current.map((item) => (item.id === id ? { ...item, slideCaption: text } : item)))
+                  }
+                  onSaveDraft={() => share(true)}
                 />
               )}
             </aside>

@@ -6,6 +6,7 @@ import { z } from "zod";
 
 export const MAX_POST_MEDIA = 20;
 export const MAX_PINNED_POSTS = 3;
+export const MAX_PINNED_COMMENTS = 3;
 
 export const captionSchema = z.string().max(2200, "Максимум 2200 символов");
 
@@ -23,6 +24,8 @@ const postSettings = {
   tags: z.array(postTagInputSchema).max(MAX_POST_MEDIA * 20),
   /** mediaId → alt text */
   altTexts: z.record(z.uuid(), z.string().trim().max(200)),
+  /** mediaId → slide caption */
+  slideCaptions: z.record(z.uuid(), z.string().trim().max(500)),
   hideLikes: z.boolean(),
   commentsDisabled: z.boolean(),
 };
@@ -43,10 +46,22 @@ export const createPostSchema = z
     locationId: postSettings.locationId.default(null),
     tags: postSettings.tags.default([]),
     altTexts: postSettings.altTexts.default({}),
+    slideCaptions: postSettings.slideCaptions.default({}),
     hideLikes: postSettings.hideLikes.default(false),
     commentsDisabled: postSettings.commentsDisabled.default(false),
+    isDraft: z.boolean().default(false),
+    audioId: z.uuid().nullable().optional(),
   })
   .strict();
+
+/** PATCH /posts/reorder */
+export const reorderPostsSchema = z
+  .object({
+    postIds: z.array(z.uuid()).min(1).max(100),
+  })
+  .strict();
+
+export type ReorderPostsInput = z.infer<typeof reorderPostsSchema>;
 
 /** PATCH /posts/:id — media and type cannot change after publishing */
 export const updatePostSchema = z.object(postSettings).partial().strict();
@@ -54,7 +69,7 @@ export const updatePostSchema = z.object(postSettings).partial().strict();
 export const createCommentSchema = z.object({
   text: z.string().trim().min(1, "Комментарий не может быть пустым").max(1000, "Максимум 1000 символов"),
   parentId: z.uuid().optional(),
-});
+}).strict();
 
 /** PUT /posts/:id/save — optionally into one of your collections */
 export const savePostSchema = z.object({ collectionId: z.uuid().nullable().optional() }).strict();

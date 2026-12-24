@@ -7,6 +7,7 @@ import { useTranslations } from "@/shared/i18n";
 import { Modal, ModalAction, toast } from "@/shared/ui";
 import { useFollowUser } from "@/features/follow-user";
 import { useManagePost } from "@/features/manage-post";
+import { ReportModal } from "@/features/report-content";
 import { copyPostLink } from "@/features/share-post";
 
 interface PostOptionsDialogProps {
@@ -21,6 +22,7 @@ export function PostOptionsDialog({ post, isOwn, onClose }: PostOptionsDialogPro
   const common = useTranslations("common");
   const router = useRouter();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const manage = useManagePost(post);
   const { unfollow } = useFollowUser(
     { id: post.author.id, username: post.author.username, avatar: post.author.avatar },
@@ -38,6 +40,10 @@ export function PostOptionsDialog({ post, isOwn, onClose }: PostOptionsDialogPro
       () => toast.error(t("error"))
     )
   );
+
+  if (reporting) {
+    return <ReportModal open onClose={onClose} targetType="POST" targetId={post.id} />;
+  }
 
   if (confirmDelete) {
     return (
@@ -69,7 +75,7 @@ export function PostOptionsDialog({ post, isOwn, onClose }: PostOptionsDialogPro
         </>
       ) : (
         <>
-          <ModalAction tone="danger" onClick={run(() => toast(t("reported")))}>
+          <ModalAction tone="danger" onClick={() => setReporting(true)}>
             {t("report")}
           </ModalAction>
           {!post.isSuggested && (

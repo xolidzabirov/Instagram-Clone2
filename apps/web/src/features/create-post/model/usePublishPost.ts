@@ -18,6 +18,7 @@ export interface PublishInput {
   caption: string;
   hideLikes: boolean;
   commentsDisabled: boolean;
+  isDraft?: boolean;
 }
 
 /**
@@ -48,6 +49,9 @@ export function usePublishPost() {
       const altTexts = Object.fromEntries(
         input.slides.flatMap((slide, index) => (slide.altText.trim() ? [[media[index]!.id, slide.altText.trim()]] : []))
       );
+      const slideCaptions = Object.fromEntries(
+        input.slides.flatMap((slide, index) => (slide.slideCaption.trim() ? [[media[index]!.id, slide.slideCaption.trim()]] : []))
+      );
       const post = await postApi.create({
         type: input.isReel ? "REEL" : "POST",
         mediaIds: media.map((item) => item.id),
@@ -56,13 +60,19 @@ export function usePublishPost() {
         locationId: null,
         tags: [],
         altTexts,
+        slideCaptions,
         hideLikes: input.hideLikes,
         commentsDisabled: input.commentsDisabled,
+        isDraft: input.isDraft ?? false,
       });
       setProgress(1);
       return post;
     },
-    onSuccess: (post) => {
+    onSuccess: (post, variables) => {
+      if (variables.isDraft) {
+        void queryClient.invalidateQueries({ queryKey: postKeys.drafts() });
+        return;
+      }
       prependToFeeds(queryClient, post);
       const { user, setUser } = useSessionStore.getState();
       if (!user) return;

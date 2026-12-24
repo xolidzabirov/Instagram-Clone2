@@ -63,6 +63,8 @@ export class PostsService {
           aspectRatio: input.type === "REEL" ? "VERTICAL_9_16" : input.aspectRatio,
           hideLikes: input.hideLikes,
           commentsDisabled: input.commentsDisabled,
+          isDraft: Boolean(input.isDraft),
+          audioId: input.audioId ?? null,
           // Fresh post without engagement; PostScoring keeps it up to date afterwards
           score: 1,
           media: {
@@ -70,22 +72,31 @@ export class PostsService {
               mediaId,
               position,
               altText: input.altTexts[mediaId] || null,
+              caption: input.slideCaptions?.[mediaId] || null,
             })),
           },
         },
       });
       await this.writeTags(tx, id, input.tags);
-      await tx.user.update({ where: { id: authorId }, data: { postsCount: { increment: 1 } } });
-      if (input.locationId) {
-        await tx.location.update({ where: { id: input.locationId }, data: { postsCount: { increment: 1 } } });
+      if (!input.isDraft) {
+        await tx.user.update({ where: { id: authorId }, data: { postsCount: { increment: 1 } } });
+        if (input.audioId) {
+          await tx.audio.update({ where: { id: input.audioId }, data: { usesCount: { increment: 1 } } });
+        }
+        if (input.locationId) {
+          await tx.location.update({ where: { id: input.locationId }, data: { postsCount: { increment: 1 } } });
+        }
+        return indexCaption(tx, { id, authorId, caption: input.caption });
       }
-      return indexCaption(tx, { id, authorId, caption: input.caption });
+      return [];
     });
 
-    const created: PostCreatedEvent = { postId: id, authorId };
-    this.events.emit(DomainEvents.PostCreated, created);
-    this.emitMentions(authorId, id, mentioned);
-    this.emitTags(authorId, id, input.tags.map((tag) => tag.userId));
+    if (!input.isDraft) {
+      const created: PostCreatedEvent = { postId: id, authorId };
+      this.events.emit(DomainEvents.PostCreated, created);
+      this.emitMentions(authorId, id, mentioned);
+      this.emitTags(authorId, id, input.tags.map((tag) => tag.userId));
+    }
 
     return this.get(id, authorId);
   }
@@ -193,7 +204,7 @@ export class PostsService {
     if (!post || post.deletedAt || post.author.status !== "ACTIVE" || post.author.deletedAt) throw postNotFound();
 
     if (viewerId !== post.authorId) {
-      if (post.isArchived) throw postNotFound();
+      if (post.isArchived || post.isDraft) throw postNotFound();
       if (await this.policy.isHiddenFrom(viewerId, post.authorId)) throw postNotFound();
       const relationship = viewerId ? await this.policy.relationship(viewerId, post.authorId) : null;
       if (relationship?.blocking) throw postNotFound();
@@ -241,7 +252,10 @@ export class PostsService {
           AND: [{ OR: [{ createdAt: { lt: cursor.createdAt } }, { createdAt: cursor.createdAt, id: { lt: cursor.id } }] }],
         }),
       },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      orderBy:
+        tab === "posts" && !cursor
+          ? [{ gridPosition: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }, { id: "desc" }]
+          : [{ createdAt: "desc" }, { id: "desc" }],
       take: page.limit + 1,
       include: postPreviewInclude,
     });
@@ -322,6 +336,11 @@ export class PostsService {
           await tx.postMedia.updateMany({ where: { postId, mediaId }, data: { altText: altText || null } });
         }
       }
+      if (input.slideCaptions) {
+        for (const [mediaId, caption] of Object.entries(input.slideCaptions)) {
+          await tx.postMedia.updateMany({ where: { postId, mediaId }, data: { caption: caption || null } });
+        }
+      }
       return input.caption !== undefined ? indexCaption(tx, { id: postId, authorId, caption: input.caption }) : [];
     });
 
@@ -385,5 +404,65 @@ export class PostsService {
       throw new AppError("PIN_LIMIT", `You can pin up to ${MAX_PINNED_POSTS} posts`, HttpStatus.CONFLICT);
     }
     await this.prisma.post.update({ where: { id: postId }, data: { pinnedAt: new Date() } });
+  }
+
+  async drafts(authorId: string, page: PaginationInput): Promise<Paginated<PostPreview>> {
+    const cursor = decodeCursor(page.cursor);
+    const rows = await this.prisma.post.findMany({
+      where: {
+        authorId,
+        deletedAt: null,
+        isDraft: true,
+        ...(cursor && {
+          OR: [{ createdAt: { lt: cursor.createdAt } }, { createdAt: cursor.createdAt, id: { lt: cursor.id } }],
+        }),
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: page.limit + 1,
+      include: postPreviewInclude,
+    });
+    return toPage(
+      rows,
+      page.limit,
+      (row) => ({ createdAt: row.createdAt, id: row.id }),
+      (pageRows) => pageRows.map((row) => this.presenter.toPreview(row, authorId))
+    );
+  }
+
+  async publishDraft(authorId: string, postId: string): Promise<Post> {
+    const post = await this.owned(authorId, postId);
+    if (!post.isDraft) return this.get(postId, authorId);
+
+    const mentioned = await this.prisma.$transaction(async (tx) => {
+      await tx.post.update({
+        where: { id: postId },
+        data: { isDraft: false, createdAt: new Date() },
+      });
+      await tx.user.update({ where: { id: authorId }, data: { postsCount: { increment: 1 } } });
+      if (post.audioId) {
+        await tx.audio.update({ where: { id: post.audioId }, data: { usesCount: { increment: 1 } } });
+      }
+      if (post.locationId) {
+        await tx.location.update({ where: { id: post.locationId }, data: { postsCount: { increment: 1 } } });
+      }
+      return indexCaption(tx, { id: postId, authorId, caption: post.caption });
+    });
+
+    const created: PostCreatedEvent = { postId, authorId };
+    this.events.emit(DomainEvents.PostCreated, created);
+    this.emitMentions(authorId, postId, mentioned);
+    this.emitTags(authorId, postId, post.tags.map((t) => t.userId));
+    return this.get(postId, authorId);
+  }
+
+  async reorder(authorId: string, postIds: string[]): Promise<void> {
+    await this.prisma.$transaction(
+      postIds.map((id, position) =>
+        this.prisma.post.updateMany({
+          where: { id, authorId, deletedAt: null },
+          data: { gridPosition: position },
+        })
+      )
+    );
   }
 }

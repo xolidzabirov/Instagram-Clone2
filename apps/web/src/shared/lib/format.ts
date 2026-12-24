@@ -32,3 +32,12 @@ export function getRelativeTime(date: Date | string, now: Date = new Date()): Re
   if (elapsed < WEEK) return { unit: "days", count: Math.floor(elapsed / DAY) };
   return { unit: "weeks", count: Math.floor(elapsed / WEEK) };
 }
+
+export function formatTimeAgo(date: Date | string): string {
+  const rel = getRelativeTime(date);
+  if (rel.unit === "now") return "сейчас";
+  if (rel.unit === "minutes") return `${rel.count} мин.`;
+  if (rel.unit === "hours") return `${rel.count} ч.`;
+  if (rel.unit === "days") return `${rel.count} дн.`;
+  return `${rel.count} нед.`;
+}

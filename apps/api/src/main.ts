@@ -10,6 +10,7 @@ import type { Env } from "./config/env";
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
   app.useLogger(app.get(Logger));
+  app.enableShutdownHooks();
   setupApp(app);
 
   const { PORT } = app.get<Env>(ENV);

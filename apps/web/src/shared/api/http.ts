@@ -23,6 +23,10 @@ export function configureAuth(hooks: AuthHooks) {
   auth = hooks;
 }
 
+export function getAccessToken(): string | null {
+  return auth.getAccessToken();
+}
+
 export const http = axios.create({ baseURL: API_URL, timeout: 20_000 });
 
 http.interceptors.request.use((config) => {

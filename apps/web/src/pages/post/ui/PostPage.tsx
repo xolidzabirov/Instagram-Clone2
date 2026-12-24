@@ -7,7 +7,7 @@ import { ROUTES, profileRoute } from "@/shared/config";
 import { useTranslations } from "@/shared/i18n";
 import { Button, EmptyState, LockIcon } from "@/shared/ui";
 import { PostCardSkeleton, PostGrid, usePost, useProfileGrid } from "@/entities/post";
-import { FeedPost } from "@/widgets/feed";
+import { PostDetailView } from "@/widgets/post-detail";
 
 function MorePosts({ username, exclude }: { username: string; exclude: string }) {
   const t = useTranslations("post");
@@ -17,7 +17,7 @@ function MorePosts({ username, exclude }: { username: string; exclude: string })
   if (posts.length === 0) return null;
 
   return (
-    <section className="mt-10 border-t border-separator pt-10" aria-labelledby="more-posts">
+    <section className="mt-10 border-t border-separator pt-10 w-full" aria-labelledby="more-posts">
       <h2 id="more-posts" className="mb-4 px-3 text-sm font-semibold text-muted md:px-0">
         {t.rich("morePostsFrom", {
           username,
@@ -33,7 +33,7 @@ function MorePosts({ username, exclude }: { username: string; exclude: string })
   );
 }
 
-/** `/p/{id}`: one post on its own page (comments arrive with FE-9) */
+/** `/p/{id}`: one post on its own page with full details and comments */
 export function PostPage() {
   const params = useParams<{ id: string }>();
   const id = params?.id ?? "";
@@ -87,11 +87,9 @@ export function PostPage() {
   const title = data.caption ? `${data.author.username}: «${data.caption.slice(0, 60)}»` : data.author.username;
 
   return (
-    <div className="w-full max-w-[630px] pb-12 md:pt-8">
+    <div className="w-full max-w-5xl flex flex-col items-center pb-12 pt-4 md:pt-8 px-2 md:px-4">
       <title>{`${title} • Instagram`}</title>
-      <div className="mx-auto max-w-[470px]">
-        <FeedPost post={data} priority />
-      </div>
+      <PostDetailView postId={data.id} />
       <MorePosts username={data.author.username} exclude={data.id} />
     </div>
   );

@@ -20,5 +20,9 @@ export function visibleAuthorWhere(viewerId: string | null): Prisma.UserWhereInp
   };
 }
 
-/** Published posts: not deleted and not archived */
-export const publishedPostWhere = { deletedAt: null, isArchived: false } satisfies Prisma.PostWhereInput;
+/** Published posts: not deleted, not archived, and not a draft */
+export const publishedPostWhere = {
+  deletedAt: null,
+  isArchived: false,
+  isDraft: false,
+} satisfies Prisma.PostWhereInput;

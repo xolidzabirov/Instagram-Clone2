@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useFormatCount, useTranslations } from "@/shared/i18n";
 import { cn } from "@/shared/lib";
-import { Avatar, ChevronDownIcon } from "@/shared/ui";
+import { Avatar, Button, ChevronDownIcon } from "@/shared/ui";
 import type { Slide } from "../model/types";
 
 const CAPTION_MAX = 2200;
@@ -20,6 +20,8 @@ interface DetailsPanelProps {
   details: PostDetails;
   onChange: (patch: Partial<PostDetails>) => void;
   onAltText: (id: string, text: string) => void;
+  onSlideCaption: (id: string, text: string) => void;
+  onSaveDraft: () => void;
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -57,7 +59,7 @@ function Toggle({ title, text, checked, onChange }: { title: string; text: strin
 }
 
 /** Right side of the last step: caption, alt texts and advanced settings */
-export function DetailsPanel({ user, slides, details, onChange, onAltText }: DetailsPanelProps) {
+export function DetailsPanel({ user, slides, details, onChange, onAltText, onSlideCaption, onSaveDraft }: DetailsPanelProps) {
   const t = useTranslations("create");
   const formatCount = useFormatCount();
 
@@ -120,6 +122,34 @@ export function DetailsPanel({ user, slides, details, onChange, onAltText }: Det
           onChange={(value) => onChange({ commentsDisabled: value })}
         />
       </Section>
+
+      {slides.length > 0 && (
+        <Section title={t("slideCaptions")}>
+          <p className="mb-4 text-xs text-muted">{t("slideCaptionsText")}</p>
+          <div className="flex flex-col gap-3">
+            {slides.map((slide, position) => (
+              <div key={slide.id} className="flex items-center gap-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={slide.url} alt="" className="size-11 shrink-0 object-cover" />
+                <input
+                  value={slide.slideCaption}
+                  maxLength={500}
+                  onChange={(event) => onSlideCaption(slide.id, event.target.value)}
+                  placeholder={t("slideCaptionPlaceholder", { index: position + 1 })}
+                  aria-label={t("slideCaptionPlaceholder", { index: position + 1 })}
+                  className="h-11 min-w-0 flex-1 rounded-md border border-separator bg-transparent px-3 text-sm outline-none focus:border-stroke"
+                />
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      <div className="mt-auto border-t border-separator p-4">
+        <Button variant="secondary" size="sm" onClick={onSaveDraft} className="w-full">
+          {t("saveDraft")}
+        </Button>
+      </div>
     </div>
   );
 }

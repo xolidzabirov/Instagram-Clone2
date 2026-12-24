@@ -7,7 +7,7 @@ export const mockPosts: Post[] = [
       id: "u1",
       username: "alex_dev",
       fullName: "Alex",
-      avatar: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120",
+      avatar: "https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=120",
       isVerified: true,
     },
     images: [
@@ -35,7 +35,7 @@ export const mockPosts: Post[] = [
       id: "u2",
       username: "travel_world",
       fullName: "Travel World",
-      avatar: "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?w=120",
+      avatar: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120",
       isVerified: true,
     },
     images: [
@@ -63,7 +63,7 @@ export const mockPosts: Post[] = [
       id: "u3",
       username: "sarah_design",
       fullName: "Sarah Designer",
-      avatar: "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=120",
+      avatar: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=120",
       isVerified: false,
     },
     images: [

@@ -8,11 +8,13 @@ export const ROUTES = {
   home: "/",
   explore: "/explore",
   explorePeople: "/explore/people",
+  map: "/map",
   reels: "/reels",
   direct: "/direct",
   /** Redirects to the signed-in user's own profile */
   profile: "/profile",
   editProfile: "/accounts/edit",
+  settings: "/accounts/settings",
   login: "/login",
   register: "/register",
   resetPassword: "/reset-password",

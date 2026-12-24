@@ -20,6 +20,8 @@ import type { FollowListKind } from "@/entities/user";
 import { ProfileOptionsDialog } from "@/features/block-user";
 import { FollowButton } from "@/features/follow-user";
 import { AvatarPicker } from "@/features/edit-profile";
+import { ReportModal } from "@/features/report-content";
+import { ProfileHighlights } from "./ProfileHighlights";
 
 interface ProfileHeaderProps {
   profile: UserProfile;
@@ -37,6 +39,7 @@ export function ProfileHeader({ profile, onOpenList }: ProfileHeaderProps) {
   const relationshipT = useTranslations("relationship");
   const formatCount = useFormatCount();
   const [options, setOptions] = useState<"menu" | "unblock" | null>(null);
+  const [reporting, setReporting] = useState(false);
 
   const relationship = profile.relationship;
   const blocking = relationship?.blocking ?? false;
@@ -175,7 +178,7 @@ export function ProfileHeader({ profile, onOpenList }: ProfileHeaderProps) {
           </h1>
           {profile.isMe ? (
             <Link
-              href={ROUTES.editProfile}
+              href={ROUTES.settings}
               aria-label={t("editProfile")}
               title={t("editProfile")}
               className="ml-1 rounded-full p-2 transition-opacity hover:opacity-60 focus-visible:outline-2 focus-visible:outline-primary"
@@ -198,6 +201,8 @@ export function ProfileHeader({ profile, onOpenList }: ProfileHeaderProps) {
         {bio}
 
         <div className="flex min-w-0 gap-2 [&>*]:min-w-0">{actions}</div>
+
+        <ProfileHighlights profile={profile} />
       </section>
 
       {options && (
@@ -206,6 +211,15 @@ export function ProfileHeader({ profile, onOpenList }: ProfileHeaderProps) {
           blocking={blocking}
           confirmOnly={options === "unblock"}
           onClose={() => setOptions(null)}
+          onReport={() => setReporting(true)}
+        />
+      )}
+      {reporting && (
+        <ReportModal
+          open
+          onClose={() => setReporting(false)}
+          targetType="USER"
+          targetId={profile.id}
         />
       )}
     </header>
