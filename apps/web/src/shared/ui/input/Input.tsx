@@ -31,6 +31,7 @@ export function Input({ label, error, hint, rightSlot, className, id, ...props }
       >
         <input
           id={inputId}
+          suppressHydrationWarning
           // A blank placeholder lets CSS tell "empty" from "filled" for the floating label
           placeholder=" "
           aria-invalid={error ? true : undefined}
@@ -78,6 +79,7 @@ export function PasswordInput({ showLabel, hideLabel, ...props }: PasswordInputP
       rightSlot={
         <button
           type="button"
+          suppressHydrationWarning
           onClick={() => setVisible((v) => !v)}
           aria-label={toggleLabel}
           title={toggleLabel}

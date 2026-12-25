@@ -29,9 +29,9 @@ export function AuthDivider() {
 }
 
 const PHONE_SLIDES = [
-  "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=500&h=900&fit=crop",
-  "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=500&h=900&fit=crop",
-  "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=500&h=900&fit=crop",
+  "/phone-1.svg",
+  "/phone-2.svg",
+  "/phone-3.svg",
 ];
 
 /** The phone next to the login form on wide screens, cycling through app screenshots */
@@ -85,6 +85,7 @@ export function AuthFooter() {
         <label className="relative">
           <span className="sr-only">Language</span>
           <select
+            suppressHydrationWarning
             value={locale}
             onChange={(e) => setLocale(e.target.value as Locale)}
             className="cursor-pointer appearance-none bg-transparent pr-4 text-muted outline-none focus-visible:underline"

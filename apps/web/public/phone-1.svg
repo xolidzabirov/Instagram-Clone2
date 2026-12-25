@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 270 540">
+  <defs>
+    <linearGradient id="story" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#feda75" />
+      <stop offset="40%" stop-color="#fa7e1e" />
+      <stop offset="70%" stop-color="#d62976" />
+      <stop offset="100%" stop-color="#4f5bd5" />
+    </linearGradient>
+    <linearGradient id="photo1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e3a8a" />
+      <stop offset="50%" stop-color="#0284c7" />
+      <stop offset="100%" stop-color="#38bdf8" />
+    </linearGradient>
+    <linearGradient id="mt" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#1e293b" />
+    </linearGradient>
+  </defs>
+  <rect width="270" height="540" fill="#ffffff" />
+  <!-- Top bar -->
+  <text x="16" y="42" font-family="Georgia, serif" font-style="italic" font-size="20" font-weight="bold" fill="#111111">Instagram</text>
+  <path d="M222 28a5 5 0 0 1 8 0c2-3 8-2 8 3 0 5-8 10-8 10s-8-5-8-10a5 5 0 0 1 0-3z" fill="none" stroke="#111" stroke-width="1.8" />
+  <circle cx="249" cy="34" r="7" fill="none" stroke="#111" stroke-width="1.8" />
+  <!-- Stories row -->
+  <circle cx="34" cy="78" r="21" fill="none" stroke="url(#story)" stroke-width="2.5" />
+  <circle cx="34" cy="78" r="17" fill="#e2e8f0" />
+  <circle cx="88" cy="78" r="21" fill="none" stroke="url(#story)" stroke-width="2.5" />
+  <circle cx="88" cy="78" r="17" fill="#fed7aa" />
+  <circle cx="142" cy="78" r="21" fill="none" stroke="url(#story)" stroke-width="2.5" />
+  <circle cx="142" cy="78" r="17" fill="#bae6fd" />
+  <circle cx="196" cy="78" r="21" fill="none" stroke="url(#story)" stroke-width="2.5" />
+  <circle cx="196" cy="78" r="17" fill="#ddd6fe" />
+  <circle cx="250" cy="78" r="21" fill="none" stroke="url(#story)" stroke-width="2.5" />
+  <circle cx="250" cy="78" r="17" fill="#bbf7d0" />
+  <line x1="0" y1="112" x2="270" y2="112" stroke="#efefef" stroke-width="1" />
+  <!-- Post Header -->
+  <circle cx="28" cy="132" r="12" fill="#0284c7" />
+  <rect x="48" y="125" width="76" height="6" rx="3" fill="#262626" />
+  <rect x="48" y="135" width="48" height="4" rx="2" fill="#8e8e8e" />
+  <!-- Post Scenic Photo -->
+  <rect x="0" y="152" width="270" height="250" fill="url(#photo1)" />
+  <circle cx="208" cy="202" r="24" fill="#fde047" opacity="0.9" />
+  <polygon points="0,402 82,272 162,402" fill="url(#mt)" opacity="0.9" />
+  <polygon points="92,402 186,252 270,402" fill="#0f172a" opacity="0.95" />
+  <rect x="0" y="378" width="270" height="24" fill="#0284c7" opacity="0.4" />
+  <!-- Actions -->
+  <path d="M18 420a4.5 4.5 0 0 1 7 0 4.5 4.5 0 0 1 7 0c1.5 2-1.5 6-7 10.5C19.5 426 16.5 422 18 420z" fill="#ef4444" />
+  <circle cx="52" cy="424" r="7" fill="none" stroke="#262626" stroke-width="1.8" />
+  <polygon points="72,418 86,423 76,431" fill="none" stroke="#262626" stroke-width="1.8" />
+  <rect x="240" y="417" width="12" height="15" rx="1.5" fill="none" stroke="#262626" stroke-width="1.8" />
+  <!-- Likes & caption -->
+  <rect x="16" y="444" width="84" height="6" rx="3" fill="#262626" />
+  <rect x="16" y="458" width="210" height="5" rx="2.5" fill="#525252" />
+  <rect x="16" y="469" width="150" height="5" rx="2.5" fill="#8e8e8e" />
+  <!-- Bottom bar -->
+  <line x1="0" y1="496" x2="270" y2="496" stroke="#efefef" stroke-width="1" />
+  <rect x="24" y="508" width="16" height="16" rx="3" fill="#262626" />
+  <circle cx="84" cy="516" r="8" fill="none" stroke="#262626" stroke-width="2" />
+  <rect x="127" y="508" width="16" height="16" rx="4" fill="none" stroke="#262626" stroke-width="2" />
+  <polygon points="182,508 196,516 182,524" fill="none" stroke="#262626" stroke-width="2" />
+  <circle cx="238" cy="516" r="8" fill="#cbd5e1" />
+</svg>

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 270 540">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="50%" stop-color="#312e81" />
+      <stop offset="100%" stop-color="#be185d" />
+    </linearGradient>
+    <linearGradient id="sunset" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fb923c" />
+      <stop offset="100%" stop-color="#db2777" />
+    </linearGradient>
+  </defs>
+  <rect width="270" height="540" fill="url(#bg2)" />
+  <text x="20" y="42" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#ffffff">Reels</text>
+  <circle cx="135" cy="240" r="68" fill="url(#sunset)" opacity="0.85" />
+  <polygon points="0,420 110,275 215,420" fill="#090d16" opacity="0.7" />
+  <polygon points="90,420 205,255 270,380 270,420" fill="#090d16" opacity="0.85" />
+  <!-- Play icon subtle -->
+  <circle cx="135" cy="240" r="24" fill="#000000" opacity="0.35" />
+  <polygon points="129,229 149,240 129,251" fill="#ffffff" opacity="0.9" />
+  <!-- Right actions -->
+  <circle cx="242" cy="340" r="10" fill="#ffffff" opacity="0.9" />
+  <circle cx="242" cy="382" r="10" fill="none" stroke="#ffffff" stroke-width="2" />
+  <polygon points="234,418 250,424 238,434" fill="none" stroke="#ffffff" stroke-width="2" />
+  <!-- Bottom meta -->
+  <circle cx="30" cy="436" r="14" fill="#f97316" />
+  <rect x="52" y="430" width="88" height="7" rx="3.5" fill="#ffffff" />
+  <rect x="18" y="460" width="180" height="6" rx="3" fill="#ffffff" opacity="0.85" />
+  <rect x="18" y="474" width="120" height="5" rx="2.5" fill="#ffffff" opacity="0.6" />
+  <rect x="18" y="494" width="140" height="16" rx="8" fill="#ffffff" opacity="0.2" />
+</svg>

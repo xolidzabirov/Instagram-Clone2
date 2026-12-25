@@ -60,6 +60,7 @@ export function Button({
   return (
     <button
       type={type}
+      suppressHydrationWarning
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={buttonClassName({ variant, size, fullWidth, className })}
