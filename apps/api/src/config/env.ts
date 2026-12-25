@@ -40,6 +40,11 @@ const envSchema = z.object({
   STORAGE_LOCAL_DIR: z.string().default(defaultStorageDir),
   /** Public base URL of stored media; absolute URLs stored in media variants are used as-is */
   MEDIA_PUBLIC_URL: z.string().default("http://localhost:3003/media-files"),
+  /** Populate demo dataset once on startup when the posts table is empty */
+  SEED_ON_EMPTY: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
 });
 
 export type Env = z.infer<typeof envSchema>;
