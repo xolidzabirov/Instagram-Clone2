@@ -19,6 +19,7 @@ import {
   MediaType,
   MessageType,
   NotificationType,
+  PostType,
   PrismaClient,
   StoryAudience,
   type Prisma,
@@ -170,15 +171,25 @@ const LOCATIONS = [
 const FIRST_NAMES = [
   "Алекс", "Сара", "Камила", "Фаррух", "Мадина", "Джон", "Елена", "Тимур", "Нигина", "Рустам",
   "Зарина", "Давид", "Амир", "Лейла", "Иван", "Мария", "Сухроб", "Анна", "Бехруз", "Дилноза",
-  "Максим", "Сабина", "Шахзод", "Вера", "Азиз", "Ольга", "Комрон", "Алия",
+  "Максим", "Сабина", "Шахзод", "Вера", "Азиз", "Ольга", "Комрон", "Алия", "Умед", "Сора",
+  "Далер", "Гульнора", "Парвиз", "Малика", "Карим", "Тахмина", "Джавид", "Ситора", "Нозанин", "Шерзод",
 ];
 const HANDLES = [
   "alex_dev", "sarah_design", "kamila.travels", "farrukh.codes", "madina_art", "john_doe",
   "elena.photo", "timur_fit", "nigina.food", "rustam.cars", "zarina_style", "david.music",
   "amir.arch", "leila.pets", "ivan_nature", "maria.ui", "suhrob.dev", "anna.coffee",
   "behruz_runs", "dilnoza.design", "max_shots", "sabina.ootd", "shahzod.trip", "vera.paints",
-  "aziz.beats", "olga_minimal", "komron.city", "aliya.sunset",
+  "aziz.beats", "olga_minimal", "komron.city", "aliya.sunset", "umed_tj", "sora.travel",
+  "daler.tech", "gulnora.art", "parviz.shots", "malika.design", "karim.auto", "tahmina.reads",
+  "javid.sport", "sitora.nature", "nozanin.cook", "sherzod.dev",
 ];
+
+const REEL_VIDEOS = [
+  { url: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4", durationMs: 6000, title: "Spring Breeze", artist: "Ambient Sound" },
+  { url: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/friday.mp4", durationMs: 8000, title: "City Lights", artist: "Lo-Fi Studio" },
+  { url: "https://www.w3schools.com/html/mov_bbb.mp4", durationMs: 10000, title: "Sunny Morning", artist: "Acoustic Waves" },
+  { url: "https://media.w3.org/2010/05/bunny/trailer.mp4", durationMs: 12000, title: "Golden Horizon", artist: "Chillhop Beats" },
+] as const;
 const BIOS = [
   "📍 Душанбе • Делюсь моментами",
   "Fullstack developer ⚡ React • Node • TypeScript",
@@ -255,6 +266,39 @@ function imageMedia(
     sizeBytes: 250_000,
     createdAt,
   };
+}
+
+function videoMedia(
+  ownerId: string,
+  videoUrl: string,
+  durationMs: number,
+  posterPhotoId: string,
+  createdAt: Date,
+  purpose: MediaPurpose = MediaPurpose.REEL
+): Prisma.MediaCreateManyInput {
+  const poster = (w: number) =>
+    `https://images.unsplash.com/photo-${posterPhotoId}?w=${w}&h=${Math.round((w * 16) / 9)}&fit=crop&auto=format&q=80`;
+  return {
+    id: idAt(createdAt),
+    ownerId,
+    type: MediaType.VIDEO,
+    purpose,
+    status: MediaStatus.READY,
+    originalKey: `seed/video/${posterPhotoId}/${createdAt.getTime()}`,
+    variants: { mp4: videoUrl, poster: poster(1080), poster640: poster(640), poster320: poster(320) },
+    width: 1080,
+    height: 1920,
+    durationMs,
+    mime: "video/mp4",
+    sizeBytes: 1_200_000,
+    createdAt,
+  };
+}
+
+async function insertBatches<T>(rows: T[], size: number, fn: (chunk: T[]) => Promise<unknown>) {
+  for (let i = 0; i < rows.length; i += size) {
+    await fn(rows.slice(i, i + size));
+  }
 }
 
 async function wipeDatabase() {
@@ -426,22 +470,22 @@ async function main() {
     });
   };
   for (const user of regularUsers) {
-    for (const target of sample(regularUsers, int(6, 16))) {
-      addFollow(user.id, target.id, target.isPrivate && chance(0.3) ? FollowStatus.PENDING : FollowStatus.ACCEPTED);
+    for (const target of sample(regularUsers, int(16, 26))) {
+      addFollow(user.id, target.id, target.isPrivate && chance(0.2) ? FollowStatus.PENDING : FollowStatus.ACCEPTED);
     }
   }
-  for (const target of sample(regularUsers, 18)) addFollow(demo.id, target.id);
-  for (const follower of sample(regularUsers, 15)) addFollow(follower.id, demo.id);
-  await prisma.follow.createMany({ data: follows });
+  for (const target of sample(regularUsers, 30)) addFollow(demo.id, target.id);
+  for (const follower of sample(regularUsers, 28)) addFollow(follower.id, demo.id);
+  await insertBatches(follows, 500, (chunk) => prisma.follow.createMany({ data: chunk, skipDuplicates: true }));
 
   const acceptedFollowersOf = (userId: string) =>
     follows.filter((f) => f.followingId === userId && f.status === FollowStatus.ACCEPTED).map((f) => f.followerId);
 
   await prisma.closeFriend.createMany({
-    data: sample(acceptedFollowersOf(demo.id), 4).map((friendId) => ({ ownerId: demo.id, friendId })),
+    data: sample(acceptedFollowersOf(demo.id), 6).map((friendId) => ({ ownerId: demo.id, friendId })),
   });
 
-  console.log("Posts…");
+  console.log("Posts & Reels (1000 posts + 500 reels = 1500)…");
   const media: Prisma.MediaCreateManyInput[] = [];
   const posts: Prisma.PostCreateManyInput[] = [];
   const postMedia: Prisma.PostMediaCreateManyInput[] = [];
@@ -449,42 +493,80 @@ async function main() {
   const postTopics: Prisma.PostTopicCreateManyInput[] = [];
   const postsByAuthor = new Map<string, string[]>();
 
-  for (const author of regularUsers) {
-    const count = author.id === demo.id ? 12 : int(5, 14);
-    for (let i = 0; i < count; i++) {
-      const createdAt = ago(int(1, 60 * 24) * HOUR);
-      const postId = idAt(createdAt);
-      const topicSlug = pick(author.topics);
-      const topic = TOPICS.find((t) => t.slug === topicSlug)!;
-      const tags = sample(topic.tags, int(1, 3));
-      const slides = chance(0.25) ? int(2, 5) : 1;
+  // Create 4 reusable audio tracks backed by video media rows
+  const audioTracks: { id: string; mediaId: string; videoUrl: string; durationMs: number }[] = [];
+  for (let a = 0; a < REEL_VIDEOS.length; a++) {
+    const vid = REEL_VIDEOS[a]!;
+    const createdAt = ago(90 * DAY + a * HOUR);
+    const m = videoMedia(demo.id, vid.url, vid.durationMs, CLEAN_AVATAR_IDS[a % CLEAN_AVATAR_IDS.length]!, createdAt);
+    media.push(m);
+    audioTracks.push({ id: idAt(createdAt), mediaId: m.id!, videoUrl: vid.url, durationMs: vid.durationMs });
+  }
+  await insertBatches(media.splice(0, media.length), 500, (chunk) => prisma.media.createMany({ data: chunk }));
+  await prisma.audio.createMany({
+    data: audioTracks.map((a, idx) => ({
+      id: a.id,
+      title: REEL_VIDEOS[idx]!.title,
+      artist: REEL_VIDEOS[idx]!.artist,
+      mediaId: a.mediaId,
+      usesCount: Math.floor(500 / REEL_VIDEOS.length),
+    })),
+  });
 
+  const TARGET_POSTS = 1000;
+  const TARGET_REELS = 500;
+
+  for (let idx = 0; idx < TARGET_POSTS + TARGET_REELS; idx++) {
+    const isReel = idx >= TARGET_POSTS;
+    const author = idx < 24 ? demo : regularUsers[idx % regularUsers.length]!;
+    const createdAt = ago(int(1, 90 * 24) * HOUR + int(0, 3599) * 1000);
+    const postId = idAt(createdAt);
+    const topicSlug = pick(author.topics);
+    const topic = TOPICS.find((t) => t.slug === topicSlug)!;
+    const tags = sample(topic.tags, int(1, 3));
+
+    let audioId: string | null = null;
+    if (isReel) {
+      const trackIdx = idx % REEL_VIDEOS.length;
+      const track = audioTracks[trackIdx]!;
+      audioId = track.id;
+      const m = videoMedia(author.id, track.videoUrl, track.durationMs, pick(PHOTOS[topic.slug]), createdAt, MediaPurpose.REEL);
+      m.id = uuidv7({ msecs: createdAt.getTime() + 1 });
+      media.push(m);
+      postMedia.push({ postId, mediaId: m.id, position: 0 });
+    } else {
+      const slides = chance(0.22) ? int(2, 4) : 1;
       for (let position = 0; position < slides; position++) {
         const m = imageMedia(author.id, pick(PHOTOS[topic.slug]), 1080, 1440, createdAt);
         m.id = uuidv7({ msecs: createdAt.getTime() + position + 1 });
         media.push(m);
         postMedia.push({ postId, mediaId: m.id, position });
       }
-
-      posts.push({
-        id: postId,
-        authorId: author.id,
-        caption: `${pick(CAPTION_STARTS)} ${tags.map((t) => `#${t}`).join(" ")}`,
-        locationId: chance(0.5) ? pick(locations).id : null,
-        aspectRatio: AspectRatio.PORTRAIT_3_4,
-        createdAt,
-        pinnedAt: author.id === demo.id && i === 0 ? createdAt : null,
-      });
-      for (const tag of tags) postHashtags.push({ postId, hashtagId: hashtagIdByName.get(tag)! });
-      postTopics.push({ postId, topicId: topicIdBySlug.get(topicSlug)! });
-      postsByAuthor.set(author.id, [...(postsByAuthor.get(author.id) ?? []), postId]);
     }
+
+    const authorPosts = postsByAuthor.get(author.id) ?? [];
+    posts.push({
+      id: postId,
+      authorId: author.id,
+      type: isReel ? PostType.REEL : PostType.POST,
+      caption: `${pick(CAPTION_STARTS)} ${tags.map((t) => `#${t}`).join(" ")}`,
+      locationId: chance(0.5) ? pick(locations).id : null,
+      aspectRatio: isReel ? AspectRatio.VERTICAL_9_16 : AspectRatio.PORTRAIT_3_4,
+      audioId,
+      viewsCount: isReel ? int(120, 15_000) : 0,
+      score: isReel ? int(10, 500) : int(1, 100),
+      createdAt,
+      pinnedAt: author.id === demo.id && authorPosts.length === 0 ? createdAt : null,
+    });
+    for (const tag of tags) postHashtags.push({ postId, hashtagId: hashtagIdByName.get(tag)! });
+    postTopics.push({ postId, topicId: topicIdBySlug.get(topicSlug)! });
+    postsByAuthor.set(author.id, [...authorPosts, postId]);
   }
-  await prisma.media.createMany({ data: media });
-  await prisma.post.createMany({ data: posts });
-  await prisma.postMedia.createMany({ data: postMedia });
-  await prisma.postHashtag.createMany({ data: postHashtags });
-  await prisma.postTopic.createMany({ data: postTopics });
+  await insertBatches(media, 500, (chunk) => prisma.media.createMany({ data: chunk }));
+  await insertBatches(posts, 500, (chunk) => prisma.post.createMany({ data: chunk }));
+  await insertBatches(postMedia, 500, (chunk) => prisma.postMedia.createMany({ data: chunk }));
+  await insertBatches(postHashtags, 500, (chunk) => prisma.postHashtag.createMany({ data: chunk, skipDuplicates: true }));
+  await insertBatches(postTopics, 500, (chunk) => prisma.postTopic.createMany({ data: chunk, skipDuplicates: true }));
 
   console.log("Likes, saves, reposts, comments…");
   const likes: Prisma.PostLikeCreateManyInput[] = [];
@@ -498,24 +580,24 @@ async function main() {
     const since = (offset: number) => new Date(Math.min(NOW, postCreated + offset));
     const audience = regularUsers.filter((u) => u.id !== post.authorId);
 
-    for (const liker of sample(audience, int(0, 20))) {
+    for (const liker of sample(audience, int(2, 10))) {
       likes.push({ userId: liker.id, postId: post.id!, createdAt: since(int(1, 48) * HOUR) });
     }
-    for (const saver of sample(audience, int(0, 3))) {
+    for (const saver of sample(audience, int(0, 2))) {
       saves.push({ userId: saver.id, postId: post.id!, createdAt: since(int(1, 72) * HOUR) });
     }
-    if (chance(0.08)) {
+    if (chance(0.06)) {
       reposts.push({ userId: pick(audience).id, postId: post.id!, createdAt: since(int(2, 72) * HOUR) });
     }
 
-    for (let c = 0; c < int(0, 5); c++) {
+    for (let c = 0; c < int(0, 2); c++) {
       const createdAt = since(int(5, 60 * 24) * 60_000);
       const commentId = idAt(createdAt);
       comments.push({ id: commentId, postId: post.id!, authorId: pick(audience).id, text: pick(COMMENTS), createdAt });
-      for (const liker of sample(audience, int(0, 4))) {
+      for (const liker of sample(audience, int(0, 2))) {
         commentLikes.push({ userId: liker.id, commentId });
       }
-      if (chance(0.3)) {
+      if (chance(0.2)) {
         const replyAt = new Date(Math.min(NOW, createdAt.getTime() + int(10, 600) * 60_000));
         comments.push({
           id: idAt(replyAt),
@@ -528,11 +610,12 @@ async function main() {
       }
     }
   }
-  await prisma.postLike.createMany({ data: likes });
-  await prisma.savedPost.createMany({ data: saves });
-  await prisma.repost.createMany({ data: reposts });
-  await prisma.comment.createMany({ data: comments });
-  await prisma.commentLike.createMany({ data: commentLikes });
+  await insertBatches(likes, 500, (chunk) => prisma.postLike.createMany({ data: chunk, skipDuplicates: true }));
+  await insertBatches(saves, 500, (chunk) => prisma.savedPost.createMany({ data: chunk, skipDuplicates: true }));
+  await insertBatches(reposts, 500, (chunk) => prisma.repost.createMany({ data: chunk, skipDuplicates: true }));
+  await insertBatches(comments.filter((c) => !c.parentId), 500, (chunk) => prisma.comment.createMany({ data: chunk }));
+  await insertBatches(comments.filter((c) => c.parentId), 500, (chunk) => prisma.comment.createMany({ data: chunk }));
+  await insertBatches(commentLikes, 500, (chunk) => prisma.commentLike.createMany({ data: chunk, skipDuplicates: true }));
 
   const demoCollection = await prisma.collection.create({ data: { userId: demo.id, name: "Вдохновение" } });
   const demoSaves = await prisma.savedPost.findMany({ where: { userId: demo.id }, take: 3 });
@@ -547,7 +630,8 @@ async function main() {
   const storyMedia: Prisma.MediaCreateManyInput[] = [];
   const stories: Prisma.StoryCreateManyInput[] = [];
   const storyViews: Prisma.StoryViewCreateManyInput[] = [];
-  for (const author of sample(regularUsers, 14).concat(demo)) {
+  const storyAuthors = [...new Set([...sample(regularUsers.filter((u) => u.id !== demo.id), 34), demo])];
+  for (const author of storyAuthors) {
     for (let s = 0; s < int(1, 3); s++) {
       const createdAt = ago(int(10, 20 * 60) * 60_000);
       const m = imageMedia(author.id, pick(PHOTOS[pick(author.topics) as keyof typeof PHOTOS]), 1080, 1920, createdAt, MediaPurpose.STORY);
@@ -566,9 +650,9 @@ async function main() {
       }
     }
   }
-  await prisma.media.createMany({ data: storyMedia });
-  await prisma.story.createMany({ data: stories });
-  await prisma.storyView.createMany({ data: storyViews, skipDuplicates: true });
+  await insertBatches(storyMedia, 500, (chunk) => prisma.media.createMany({ data: chunk }));
+  await insertBatches(stories, 500, (chunk) => prisma.story.createMany({ data: chunk }));
+  await insertBatches(storyViews, 500, (chunk) => prisma.storyView.createMany({ data: chunk, skipDuplicates: true }));
 
   const demoStory = stories.find((s) => s.authorId === demo.id)!;
   await prisma.highlight.create({
@@ -674,8 +758,10 @@ async function main() {
   const summary = {
     users: users.length,
     follows: follows.length,
-    posts: posts.length,
-    media: media.length + avatarRows.length + storyMedia.length,
+    totalPosts: posts.length,
+    postsOnly: posts.filter((p) => p.type === PostType.POST).length,
+    reelsOnly: posts.filter((p) => p.type === PostType.REEL).length,
+    media: media.length + avatarRows.length + storyMedia.length + audioTracks.length,
     likes: likes.length,
     comments: comments.length,
     stories: stories.length,
