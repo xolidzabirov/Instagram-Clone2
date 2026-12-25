@@ -1,12 +1,16 @@
 "use client";
 
 import Image from "next/image";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { LOCALE_NAMES, LOCALES, useLocaleStore, useTranslations, type Locale } from "@/shared/i18n";
 import { cn } from "@/shared/lib";
 
 /** Bordered box of Instagram's auth pages; borderless on phones, like the real site */
 export function AuthCard({ className, children }: { className?: string; children: ReactNode }) {
+  useEffect(() => {
+    void fetch("/api/v1/health").catch(() => undefined);
+  }, []);
+
   return (
     <div className={cn("w-full bg-background sm:border sm:border-separator", className)}>{children}</div>
   );

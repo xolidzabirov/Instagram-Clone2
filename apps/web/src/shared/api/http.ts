@@ -27,7 +27,7 @@ export function getAccessToken(): string | null {
   return auth.getAccessToken();
 }
 
-export const http = axios.create({ baseURL: API_URL, timeout: 20_000 });
+export const http = axios.create({ baseURL: API_URL, timeout: 65_000 });
 
 http.interceptors.request.use((config) => {
   const token = auth.getAccessToken();
