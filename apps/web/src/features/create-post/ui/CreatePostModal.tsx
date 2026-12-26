@@ -44,7 +44,13 @@ function CreatePostDialog() {
   const [slides, setSlides] = useState<Slide[]>([]);
   const [index, setIndex] = useState(0);
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>("PORTRAIT_4_5");
-  const [details, setDetails] = useState<PostDetails>({ caption: "", hideLikes: false, commentsDisabled: false });
+  const [details, setDetails] = useState<PostDetails>({
+    caption: "",
+    location: null,
+    hideLikes: false,
+    commentsDisabled: false,
+  });
+  const [tagPoint, setTagPoint] = useState<{ x: number; y: number } | null>(null);
   const [confirm, setConfirm] = useState<"close" | "back" | null>(null);
   const publish = usePublishPost();
 
@@ -120,7 +126,17 @@ function CreatePostDialog() {
 
   const share = (asDraft = false) => {
     setStep("sharing");
-    publish.publish({ slides, aspect, aspectRatio: isReel ? "VERTICAL_9_16" : aspectRatio, isReel, ...details, isDraft: asDraft });
+    publish.publish({
+      slides,
+      aspect,
+      aspectRatio: isReel ? "VERTICAL_9_16" : aspectRatio,
+      isReel,
+      caption: details.caption,
+      locationId: details.location?.id ?? null,
+      hideLikes: details.hideLikes,
+      commentsDisabled: details.commentsDisabled,
+      isDraft: asDraft,
+    });
   };
 
   const title =
@@ -199,8 +215,20 @@ function CreatePostDialog() {
 
             {withPanel && slide && (
               <div className="relative size-full bg-control">
-                <SlideView slide={slide} aspect={aspect} />
-                <SlideNav index={index} total={slides.length} onChange={setIndex} />
+                <SlideView
+                  slide={slide}
+                  aspect={aspect}
+                  onTagPoint={step === "details" && slide.kind === "image" ? setTagPoint : undefined}
+                  pendingTagPoint={step === "details" ? tagPoint : null}
+                />
+                <SlideNav
+                  index={index}
+                  total={slides.length}
+                  onChange={(next) => {
+                    setIndex(next);
+                    setTagPoint(null);
+                  }}
+                />
               </div>
             )}
 
@@ -248,7 +276,30 @@ function CreatePostDialog() {
                 <DetailsPanel
                   user={{ username: user?.username ?? "", avatar: user?.avatar ?? null }}
                   slides={slides}
+                  activeSlide={slide}
                   details={details}
+                  pendingTagPoint={tagPoint}
+                  onCancelTagPoint={() => setTagPoint(null)}
+                  onAddTag={(slideId, taggedUser, point) => {
+                    setSlides((current) =>
+                      current.map((item) =>
+                        item.id === slideId
+                          ? {
+                              ...item,
+                              tags: [...item.tags.filter((t) => t.user.id !== taggedUser.id), { user: taggedUser, ...point }],
+                            }
+                          : item
+                      )
+                    );
+                    setTagPoint(null);
+                  }}
+                  onRemoveTag={(slideId, userId) =>
+                    setSlides((current) =>
+                      current.map((item) =>
+                        item.id === slideId ? { ...item, tags: item.tags.filter((t) => t.user.id !== userId) } : item
+                      )
+                    )
+                  }
                   onChange={(patch) => setDetails((current) => ({ ...current, ...patch }))}
                   onAltText={(id, text) =>
                     setSlides((current) => current.map((item) => (item.id === id ? { ...item, altText: text } : item)))

@@ -106,7 +106,14 @@ export function PostDetailView({ postId, onClose, asModal = false }: PostDetailV
                 <span className="truncate">{post.author.username}</span>
                 {post.author.isVerified && <VerifiedBadge label={common("verified")} className="text-[10px]" />}
               </Link>
-              {post.location && <p className="text-xs text-muted truncate">{post.location.name}</p>}
+              {post.location && (
+                <Link
+                  href={`/explore/locations/${post.location.id}`}
+                  className="block truncate text-xs text-muted hover:underline"
+                >
+                  {post.location.name}
+                </Link>
+              )}
             </div>
           </div>
 

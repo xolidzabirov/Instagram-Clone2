@@ -1,6 +1,12 @@
-import type { AspectRatio } from "@ig/shared";
+import type { AspectRatio, UserPreview } from "@ig/shared";
 import type { Crop } from "../lib/frame";
 import type { Adjustments, FilterId } from "../lib/filters";
+
+export interface SlideTag {
+  user: UserPreview;
+  x: number;
+  y: number;
+}
 
 export interface Slide {
   id: string;
@@ -16,6 +22,7 @@ export interface Slide {
   adjust: Adjustments;
   altText: string;
   slideCaption: string;
+  tags: SlideTag[];
 }
 
 export type Step = "select" | "crop" | "edit" | "details" | "sharing";

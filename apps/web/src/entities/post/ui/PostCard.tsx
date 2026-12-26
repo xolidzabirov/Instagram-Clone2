@@ -95,7 +95,11 @@ export function PostCard({
           {post.isSuggested ? (
             <p className="truncate text-xs text-muted">{t("suggested")}</p>
           ) : (
-            post.location && <p className="truncate text-xs">{post.location.name}</p>
+            post.location && (
+              <Link href={`/explore/locations/${post.location.id}`} className="block truncate text-xs hover:underline">
+                {post.location.name}
+              </Link>
+            )
           )}
         </div>
         {menuSlot}

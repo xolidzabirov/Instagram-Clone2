@@ -2,6 +2,7 @@ import type {
   CurrentUser,
   FollowListItem,
   Paginated,
+  SearchResult,
   SuggestedUser,
   UpdateProfileInput,
   UserProfile,
@@ -24,4 +25,6 @@ export const userApi = {
       .then((res) => res.data),
   suggestions: (limit: number) =>
     http.get<SuggestedUser[]>("/users/suggestions", { params: { limit } }).then((res) => res.data),
+  search: (q: string, limit = 8) =>
+    http.get<SearchResult>("/search", { params: { q, type: "users", limit } }).then((res) => res.data.users),
 };

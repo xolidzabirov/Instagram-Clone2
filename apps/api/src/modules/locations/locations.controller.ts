@@ -1,8 +1,10 @@
-import { Controller, Get, Param, ParseUUIDPipe } from "@nestjs/common";
-import { ApiOperation, ApiTags } from "@nestjs/swagger";
+import { Controller, Get, Param, ParseUUIDPipe, Post } from "@nestjs/common";
+import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import {
+  createLocationSchema,
   locationPostsQuerySchema,
   locationSearchQuerySchema,
+  type CreateLocationInput,
   type LocationDetail,
   type LocationPostsQuery,
   type LocationSearchQuery,
@@ -11,7 +13,7 @@ import {
   type PostPreview,
 } from "@ig/shared";
 import { OptionalUser, Public, type AuthContext } from "../../common/auth/auth-context";
-import { ZodQuery } from "../../common/validation/zod-decorators";
+import { ZodBody, ZodQuery } from "../../common/validation/zod-decorators";
 import { LocationsService } from "./locations.service";
 
 const uuid = () => new ParseUUIDPipe();
@@ -26,6 +28,13 @@ export class LocationsController {
   @ApiOperation({ summary: "Search locations for tagging" })
   search(@ZodQuery(locationSearchQuerySchema) query: LocationSearchQuery): Promise<LocationSummary[]> {
     return this.locationsService.search(query);
+  }
+
+  @Post()
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Find or create a location for tagging" })
+  create(@ZodBody(createLocationSchema) body: CreateLocationInput): Promise<LocationSummary> {
+    return this.locationsService.create(body);
   }
 
   @Public()

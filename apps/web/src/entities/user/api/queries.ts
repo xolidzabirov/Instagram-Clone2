@@ -13,6 +13,7 @@ export const userKeys = {
   list: (kind: FollowListKind, username: string, q: string) =>
     ["users", "list", kind, username.toLowerCase(), q] as const,
   suggestions: (limit: number) => ["users", "suggestions", limit] as const,
+  search: (q: string) => ["users", "search", q.toLowerCase()] as const,
 };
 
 /** 404 means "no such user" (or the owner blocked the viewer): retrying will not change that */
@@ -44,5 +45,14 @@ export function useSuggestions(limit: number) {
     queryKey: userKeys.suggestions(limit),
     queryFn: (): Promise<SuggestionItem[]> => userApi.suggestions(limit),
     staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useUserSearch(q: string, enabled = true) {
+  return useQuery({
+    queryKey: userKeys.search(q),
+    queryFn: () => userApi.search(q),
+    enabled: enabled && q.trim().length > 0,
+    staleTime: 30 * 1000,
   });
 }

@@ -1,4 +1,5 @@
 import type {
+  CreateLocationInput,
   LocationDetail,
   LocationPostsQueryInput,
   LocationSearchQueryInput,
@@ -16,4 +17,7 @@ export const locationApi = {
 
   search: (query: LocationSearchQueryInput) =>
     http.get<LocationSummary[]>("/locations/search", { params: query }).then((res) => res.data),
+
+  create: (body: CreateLocationInput) =>
+    http.post<LocationSummary>("/locations", body).then((res) => res.data),
 };

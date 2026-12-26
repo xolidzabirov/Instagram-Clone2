@@ -36,9 +36,19 @@ export type LocationPostsQuery = z.infer<typeof locationPostsQuerySchema>;
 export type LocationPostsQueryInput = z.input<typeof locationPostsQuerySchema>;
 
 export const locationSearchQuerySchema = z.object({
-  q: z.string().trim().min(1),
+  q: z.string().trim().default(""),
   limit: z.coerce.number().int().min(1).max(50).default(10),
 });
 
 export type LocationSearchQuery = z.infer<typeof locationSearchQuerySchema>;
 export type LocationSearchQueryInput = z.input<typeof locationSearchQuerySchema>;
+
+export const createLocationSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  city: z.string().trim().max(100).nullable().optional(),
+  country: z.string().trim().max(100).nullable().optional(),
+  lat: z.number().min(-90).max(90).default(38.5598),
+  lng: z.number().min(-180).max(180).default(68.787),
+});
+
+export type CreateLocationInput = z.infer<typeof createLocationSchema>;

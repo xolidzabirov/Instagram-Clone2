@@ -16,6 +16,7 @@ export interface PublishInput {
   aspectRatio: AspectRatio;
   isReel: boolean;
   caption: string;
+  locationId: string | null;
   hideLikes: boolean;
   commentsDisabled: boolean;
   isDraft?: boolean;
@@ -57,8 +58,15 @@ export function usePublishPost() {
         mediaIds: media.map((item) => item.id),
         aspectRatio: input.aspectRatio,
         caption: input.caption.trim(),
-        locationId: null,
-        tags: [],
+        locationId: input.locationId,
+        tags: input.slides.flatMap((slide, index) =>
+          slide.tags.map((tag) => ({
+            mediaId: media[index]!.id,
+            userId: tag.user.id,
+            x: tag.x,
+            y: tag.y,
+          }))
+        ),
         altTexts,
         slideCaptions,
         hideLikes: input.hideLikes,

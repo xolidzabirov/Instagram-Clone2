@@ -1,8 +1,11 @@
 "use client";
 
+import type { LocationSummary, UserPreview } from "@ig/shared";
 import { useState, type ReactNode } from "react";
+import { useCreateLocation, useLocationSearch } from "@/entities/location";
+import { useUserSearch } from "@/entities/user";
 import { useFormatCount, useTranslations } from "@/shared/i18n";
-import { cn } from "@/shared/lib";
+import { cn, useDebouncedValue } from "@/shared/lib";
 import { Avatar, Button, ChevronDownIcon } from "@/shared/ui";
 import type { Slide } from "../model/types";
 
@@ -10,6 +13,7 @@ const CAPTION_MAX = 2200;
 
 export interface PostDetails {
   caption: string;
+  location: LocationSummary | null;
   hideLikes: boolean;
   commentsDisabled: boolean;
 }
@@ -17,7 +21,12 @@ export interface PostDetails {
 interface DetailsPanelProps {
   user: { username: string; avatar: string | null };
   slides: Slide[];
+  activeSlide?: Slide;
   details: PostDetails;
+  pendingTagPoint: { x: number; y: number } | null;
+  onCancelTagPoint: () => void;
+  onAddTag: (slideId: string, taggedUser: UserPreview, point: { x: number; y: number }) => void;
+  onRemoveTag: (slideId: string, userId: string) => void;
   onChange: (patch: Partial<PostDetails>) => void;
   onAltText: (id: string, text: string) => void;
   onSlideCaption: (id: string, text: string) => void;
@@ -58,10 +67,33 @@ function Toggle({ title, text, checked, onChange }: { title: string; text: strin
   );
 }
 
-/** Right side of the last step: caption, alt texts and advanced settings */
-export function DetailsPanel({ user, slides, details, onChange, onAltText, onSlideCaption, onSaveDraft }: DetailsPanelProps) {
+/** Right side of the last step: caption, location, people tags, alt texts and advanced settings */
+export function DetailsPanel({
+  user,
+  slides,
+  activeSlide,
+  details,
+  pendingTagPoint,
+  onCancelTagPoint,
+  onAddTag,
+  onRemoveTag,
+  onChange,
+  onAltText,
+  onSlideCaption,
+  onSaveDraft,
+}: DetailsPanelProps) {
   const t = useTranslations("create");
   const formatCount = useFormatCount();
+  const [locQuery, setLocQuery] = useState("");
+  const debouncedLoc = useDebouncedValue(locQuery, 250);
+  const locationSearch = useLocationSearch(debouncedLoc);
+  const createLocation = useCreateLocation();
+  const [tagQuery, setTagQuery] = useState("");
+  const debouncedTag = useDebouncedValue(tagQuery, 250);
+  const userSearch = useUserSearch(debouncedTag, Boolean(pendingTagPoint));
+
+  const locations = locationSearch.data ?? [];
+  const exactMatch = locations.some((loc) => loc.name.toLowerCase() === debouncedLoc.trim().toLowerCase());
 
   return (
     <div className="flex h-full flex-col overflow-y-auto">
@@ -74,7 +106,7 @@ export function DetailsPanel({ user, slides, details, onChange, onAltText, onSli
           value={details.caption}
           onChange={(event) => onChange({ caption: event.target.value })}
           maxLength={CAPTION_MAX}
-          rows={7}
+          rows={5}
           placeholder={t("captionPlaceholder")}
           aria-label={t("caption")}
           className="w-full resize-none bg-transparent text-base outline-none placeholder:text-muted"
@@ -83,6 +115,135 @@ export function DetailsPanel({ user, slides, details, onChange, onAltText, onSli
           {formatCount(details.caption.length)}/{formatCount(CAPTION_MAX)}
         </p>
       </div>
+
+      {pendingTagPoint && activeSlide && (
+        <div className="border-b border-separator bg-hover/40 px-4 py-3">
+          <div className="mb-2 flex items-center justify-between text-xs font-semibold">
+            <span>{t("tagPeople")}</span>
+            <button type="button" onClick={onCancelTagPoint} className="text-muted hover:text-foreground">
+              {t("tagCancel")}
+            </button>
+          </div>
+          <input
+            value={tagQuery}
+            onChange={(e) => setTagQuery(e.target.value)}
+            placeholder={t("tagSearchPlaceholder")}
+            autoFocus
+            className="mb-2 h-9 w-full rounded-md border border-separator bg-background px-2.5 text-sm outline-none focus:border-stroke"
+          />
+          {userSearch.data && userSearch.data.length > 0 && (
+            <div className="flex max-h-36 flex-col gap-1 overflow-y-auto">
+              {userSearch.data.map((candidate) => (
+                <button
+                  key={candidate.id}
+                  type="button"
+                  onClick={() => {
+                    onAddTag(activeSlide.id, candidate, pendingTagPoint);
+                    setTagQuery("");
+                  }}
+                  className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover"
+                >
+                  <Avatar src={candidate.avatar} alt={candidate.username} size="xs" />
+                  <span className="truncate font-semibold">{candidate.username}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <Section title={details.location ? `📍 ${details.location.name}` : t("addLocation")}>
+        {details.location ? (
+          <div className="flex items-center justify-between gap-2 rounded-md border border-separator px-3 py-2 text-sm">
+            <span className="truncate font-medium">
+              {details.location.name}
+              {details.location.city ? ` · ${details.location.city}` : ""}
+            </span>
+            <button
+              type="button"
+              onClick={() => onChange({ location: null })}
+              className="shrink-0 text-xs font-semibold text-primary hover:text-link"
+            >
+              {t("clearLocation")}
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <input
+              value={locQuery}
+              onChange={(e) => setLocQuery(e.target.value)}
+              placeholder={t("locationPlaceholder")}
+              className="h-9 w-full rounded-md border border-separator bg-transparent px-3 text-sm outline-none focus:border-stroke"
+            />
+            {debouncedLoc.trim() && !exactMatch && (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={createLocation.isPending}
+                onClick={() =>
+                  createLocation.mutate(
+                    { name: debouncedLoc.trim(), lat: 38.5598, lng: 68.787 },
+                    {
+                      onSuccess: (created) => {
+                        onChange({ location: created });
+                        setLocQuery("");
+                      },
+                    }
+                  )
+                }
+              >
+                {t("createLocation", { name: debouncedLoc.trim() })}
+              </Button>
+            )}
+            <div className="flex max-h-40 flex-col gap-1 overflow-y-auto">
+              {locations.map((loc) => (
+                <button
+                  key={loc.id}
+                  type="button"
+                  onClick={() => {
+                    onChange({ location: loc });
+                    setLocQuery("");
+                  }}
+                  className="rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-hover"
+                >
+                  <p className="truncate font-medium">{loc.name}</p>
+                  {(loc.city || loc.country) && (
+                    <p className="truncate text-xs text-muted">
+                      {[loc.city, loc.country].filter(Boolean).join(", ")}
+                    </p>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </Section>
+
+      {activeSlide?.kind === "image" && (
+        <Section title={t("tagPeople")}>
+          <p className="mb-2 text-xs text-muted">{t("tagPeopleHint")}</p>
+          {activeSlide.tags.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {activeSlide.tags.map((tag) => (
+                <span
+                  key={tag.user.id}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-separator px-2.5 py-1 text-xs"
+                >
+                  <span>@{tag.user.username}</span>
+                  <button
+                    type="button"
+                    onClick={() => onRemoveTag(activeSlide.id, tag.user.id)}
+                    className="text-muted hover:text-danger"
+                    aria-label={t("removeSlide")}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+        </Section>
+      )}
 
       {slides.some((slide) => slide.kind === "image") && (
         <Section title={t("accessibility")}>

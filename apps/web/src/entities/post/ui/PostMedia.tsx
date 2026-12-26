@@ -2,9 +2,10 @@
 
 import type { AspectRatio, PostMediaItem } from "@ig/shared";
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useTranslations } from "@/shared/i18n";
-import { cn } from "@/shared/lib";
+import { cn, useBlurhashDataUrl } from "@/shared/lib";
 import { ChevronLeftIcon, ChevronRightIcon, useHeartBurst } from "@/shared/ui";
 import { feedAspect, mediaImageUrl } from "../lib/aspect";
 
@@ -73,11 +74,46 @@ function VideoSlide({ item }: { item: PostMediaItem }) {
   );
 }
 
+function MediaImage({
+  item,
+  priority,
+  position,
+}: {
+  item: PostMediaItem;
+  priority: boolean;
+  position: number;
+}) {
+  const blurUrl = useBlurhashDataUrl(item.blurhash);
+  const src = mediaImageUrl(item);
+  if (!src) return null;
+  return (
+    <div
+      className="relative size-full"
+      style={blurUrl ? { backgroundImage: `url(${blurUrl})`, backgroundSize: "cover" } : undefined}
+    >
+      <Image
+        src={src}
+        alt={item.altText ?? ""}
+        fill
+        sizes="(max-width: 470px) 100vw, 470px"
+        loading={priority && position === 0 ? "eager" : "lazy"}
+        fetchPriority={priority && position === 0 ? "high" : undefined}
+        draggable={false}
+        onError={(event) => {
+          event.currentTarget.style.visibility = "hidden";
+        }}
+        className="select-none object-cover"
+      />
+    </div>
+  );
+}
+
 /** Instagram's media block: swipeable carousel with arrows and dots, double-tap heart, muted autoplay video */
 export function PostMedia({ media, aspectRatio, onDoubleTap, priority = false, className }: PostMediaProps) {
   const t = useTranslations("post");
   const trackRef = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
+  const [showTags, setShowTags] = useState(false);
   const { trigger, burst } = useHeartBurst();
   const total = media.length;
 
@@ -88,8 +124,8 @@ export function PostMedia({ media, aspectRatio, onDoubleTap, priority = false, c
   };
 
   const handleDoubleClick = (event: MouseEvent) => {
-    // Double clicks on the arrows or the mute button are just fast clicks
-    if ((event.target as HTMLElement).closest("button")) return;
+    // Double clicks on arrows, mute, or tag links are regular clicks
+    if ((event.target as HTMLElement).closest("button, a")) return;
     trigger();
     onDoubleTap?.();
   };
@@ -116,26 +152,41 @@ export function PostMedia({ media, aspectRatio, onDoubleTap, priority = false, c
             {item.type === "VIDEO" ? (
               <VideoSlide item={item} />
             ) : (
-              mediaImageUrl(item) && (
-                <Image
-                  src={mediaImageUrl(item)!}
-                  alt={item.altText ?? ""}
-                  fill
-                  sizes="(max-width: 470px) 100vw, 470px"
-                  loading={priority && position === 0 ? "eager" : "lazy"}
-                  fetchPriority={priority && position === 0 ? "high" : undefined}
-                  draggable={false}
-                  onError={(event) => {
-                    event.currentTarget.style.visibility = "hidden";
-                  }}
-                  className="select-none object-cover"
-                />
-              )
+              <MediaImage item={item} priority={priority} position={position} />
             )}
+
+            {item.tags.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowTags((value) => !value)}
+                  aria-label="Tagged people"
+                  aria-pressed={showTags}
+                  className="absolute bottom-3 left-3 z-20 flex size-7 items-center justify-center rounded-full bg-black/70 text-white shadow hover:bg-black"
+                >
+                  <svg viewBox="0 0 24 24" className="size-3.5" fill="currentColor" aria-hidden>
+                    <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-4.4 0-8 2-8 4.5V20h16v-1.5c0-2.5-3.6-4.5-8-4.5z" />
+                  </svg>
+                </button>
+                {showTags &&
+                  item.tags.map((tag) => (
+                    <Link
+                      key={`${tag.user.id}-${tag.x}-${tag.y}`}
+                      href={`/${tag.user.username}`}
+                      style={{ left: `${tag.x * 100}%`, top: `${tag.y * 100}%` }}
+                      className="absolute z-20 -translate-x-1/2 -translate-y-1/2 rounded-md bg-black/80 px-2.5 py-1 text-xs font-semibold text-white shadow hover:bg-black"
+                    >
+                      @{tag.user.username}
+                    </Link>
+                  ))}
+              </>
+            )}
+
             {item.caption && (
               <div
                 className={cn(
-                  "pointer-events-none absolute left-3 max-w-[75%] truncate rounded-md bg-black/65 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-[2px]",
+                  "pointer-events-none absolute max-w-[75%] truncate rounded-md bg-black/65 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-[2px]",
+                  item.tags.length > 0 ? "left-12" : "left-3",
                   total > 1 ? "bottom-7" : "bottom-3"
                 )}
               >

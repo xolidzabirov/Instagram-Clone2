@@ -54,6 +54,7 @@ export async function readFiles(files: File[], room: number): Promise<{ slides: 
         adjust: NO_ADJUSTMENTS,
         altText: "",
         slideCaption: "",
+        tags: [],
       });
     } catch {
       URL.revokeObjectURL(url);

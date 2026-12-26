@@ -1,7 +1,7 @@
 "use client";
 
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import type { LocationDetail, LocationSummary, Paginated, PostPreview } from "@ig/shared";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { CreateLocationInput, LocationDetail, LocationSummary, Paginated, PostPreview } from "@ig/shared";
 import { locationApi } from "./locationApi";
 
 export const locationKeys = {
@@ -35,11 +35,21 @@ export function useLocationPosts(id: string, sort: "top" | "recent" = "top") {
   });
 }
 
-export function useLocationSearch(q: string) {
+export function useLocationSearch(q: string, enabled = true) {
   return useQuery<LocationSummary[]>({
     queryKey: locationKeys.search(q),
     queryFn: () => locationApi.search({ q }),
-    enabled: Boolean(q.trim()),
+    enabled,
     staleTime: 60 * 1000,
+  });
+}
+
+export function useCreateLocation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CreateLocationInput) => locationApi.create(body),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: locationKeys.all });
+    },
   });
 }

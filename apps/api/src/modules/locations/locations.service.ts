@@ -1,6 +1,15 @@
 import { HttpStatus, Injectable } from "@nestjs/common";
-import type { LocationDetail, LocationPostsQuery, LocationSearchQuery, LocationSummary, Paginated, PostPreview } from "@ig/shared";
+import type {
+  CreateLocationInput,
+  LocationDetail,
+  LocationPostsQuery,
+  LocationSearchQuery,
+  LocationSummary,
+  Paginated,
+  PostPreview,
+} from "@ig/shared";
 import type { Prisma } from "../../generated/prisma/client";
+import { v7 as uuidv7 } from "uuid";
 import { AppError } from "../../common/errors/app-error";
 import { decodeCursor, encodeCursor } from "../../common/pagination/cursor";
 import { PrismaService } from "../../infra/prisma/prisma.service";
@@ -16,19 +25,40 @@ export class LocationsService {
 
   async search(query: LocationSearchQuery): Promise<LocationSummary[]> {
     const q = query.q.trim();
-    if (!q) return [];
 
     return this.prisma.location.findMany({
-      where: {
-        OR: [
-          { name: { contains: q, mode: "insensitive" } },
-          { city: { contains: q, mode: "insensitive" } },
-          { address: { contains: q, mode: "insensitive" } },
-        ],
-      },
+      where: q
+        ? {
+            OR: [
+              { name: { contains: q, mode: "insensitive" } },
+              { city: { contains: q, mode: "insensitive" } },
+              { address: { contains: q, mode: "insensitive" } },
+            ],
+          }
+        : undefined,
       orderBy: { postsCount: "desc" },
       take: query.limit ?? 10,
-      select: { id: true, name: true, city: true, country: true },
+      select: { id: true, name: true, city: true, country: true, lat: true, lng: true },
+    });
+  }
+
+  async create(input: CreateLocationInput): Promise<LocationSummary> {
+    const existing = await this.prisma.location.findFirst({
+      where: { name: { equals: input.name, mode: "insensitive" } },
+      select: { id: true, name: true, city: true, country: true, lat: true, lng: true },
+    });
+    if (existing) return existing;
+
+    return this.prisma.location.create({
+      data: {
+        id: uuidv7(),
+        name: input.name,
+        city: input.city ?? null,
+        country: input.country ?? null,
+        lat: input.lat,
+        lng: input.lng,
+      },
+      select: { id: true, name: true, city: true, country: true, lat: true, lng: true },
     });
   }
 
