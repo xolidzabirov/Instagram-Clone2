@@ -20,8 +20,8 @@ import {
   useSendMessage,
 } from "@/entities/direct";
 import { useSearch } from "@/features/search";
-import { Avatar, Modal, Spinner, toast } from "@/shared/ui";
-import { connectSocket } from "@/shared/api";
+import { Avatar, Button, Modal, Spinner, toast } from "@/shared/ui";
+import { connectSocket, uploadMedia } from "@/shared/api";
 import {
   ChevronLeftIcon,
   CloseIcon,
@@ -105,10 +105,24 @@ export function DirectPage() {
   // Scroll to bottom & auto read
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const mediaInputRef = useRef<HTMLInputElement>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordChunksRef = useRef<BlobPart[]>([]);
+  const recordStreamRef = useRef<MediaStream | null>(null);
+  const recordTimerRef = useRef<NodeJS.Timeout | null>(null);
   const [inputText, setInputText] = useState("");
   const [showSchedulePicker, setShowSchedulePicker] = useState(false);
   const [scheduledAt, setScheduledAt] = useState("");
+  const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState<number | null>(null);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (recordTimerRef.current) clearInterval(recordTimerRef.current);
+      recordStreamRef.current?.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
 
   // Mark latest message as read when conversation is open
   useEffect(() => {
@@ -204,9 +218,13 @@ export function DirectPage() {
     });
   };
 
-  const handleStartChat = (targetUserId: string) => {
+  const handleStartChat = (participantIds: string[], groupTitle?: string) => {
+    if (participantIds.length === 0) return;
     createConvMutation.mutate(
-      { participantIds: [targetUserId] },
+      {
+        participantIds,
+        title: participantIds.length > 1 && groupTitle?.trim() ? groupTitle.trim() : undefined,
+      },
       {
         onSuccess: (newConv) => {
           setActiveConversationId(newConv.id);
@@ -216,14 +234,129 @@ export function DirectPage() {
     );
   };
 
+  const handleUploadAttachment = async (file: File) => {
+    if (!activeId) return;
+    setUploadingMedia(true);
+    try {
+      const uploaded = await uploadMedia(file, "MESSAGE");
+      sendMessageMutation.mutate({
+        conversationId: activeId,
+        body: {
+          clientId: `media_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          type: "MEDIA",
+          mediaId: uploaded.id,
+        },
+      });
+    } catch {
+      toast.error("Не удалось отправить файл");
+    } finally {
+      setUploadingMedia(false);
+    }
+  };
+
+  const stopTracks = () => {
+    if (recordTimerRef.current) {
+      clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+    recordStreamRef.current?.getTracks().forEach((track) => track.stop());
+    recordStreamRef.current = null;
+  };
+
+  const handleStartVoice = async () => {
+    if (!activeId || typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      toast.error("Запись голоса не поддерживается в этом браузере");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recordStreamRef.current = stream;
+      recordChunksRef.current = [];
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "";
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) recordChunksRef.current.push(ev.data);
+      };
+      recorder.start();
+      setRecordingSeconds(0);
+      recordTimerRef.current = setInterval(() => {
+        setRecordingSeconds((s) => (s === null ? 0 : s + 1));
+      }, 1000);
+    } catch {
+      toast.error("Нет доступа к микрофону");
+    }
+  };
+
+  const handleCancelVoice = () => {
+    const rec = mediaRecorderRef.current;
+    if (rec && rec.state !== "inactive") {
+      rec.onstop = null;
+      rec.stop();
+    }
+    stopTracks();
+    setRecordingSeconds(null);
+  };
+
+  const handleSendVoice = () => {
+    const rec = mediaRecorderRef.current;
+    if (!rec || !activeId) return;
+    const convId = activeId;
+    rec.onstop = async () => {
+      stopTracks();
+      setRecordingSeconds(null);
+      const rawType = rec.mimeType || "audio/webm";
+      const baseMime = (rawType.split(";")[0] ?? "audio/webm").trim();
+      const blob = new Blob(recordChunksRef.current, { type: baseMime });
+      if (blob.size === 0) return;
+      const ext = baseMime.includes("ogg") ? "ogg" : baseMime.includes("mp4") ? "m4a" : "webm";
+      const file = new File([blob], `voice.${ext}`, { type: baseMime });
+      setUploadingMedia(true);
+      try {
+        const uploaded = await uploadMedia(file, "MESSAGE");
+        sendMessageMutation.mutate({
+          conversationId: convId,
+          body: {
+            clientId: `voice_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            type: "VOICE",
+            mediaId: uploaded.id,
+          },
+        });
+      } catch {
+        toast.error("Не удалось отправить голосовое сообщение");
+      } finally {
+        setUploadingMedia(false);
+      }
+    };
+    rec.stop();
+  };
+
   // Identify current conversation details
   const activeConv =
     allConversations.find((c) => c.id === activeId) || activeConvDetail;
   const otherUser = activeConv?.otherParticipant;
+  const isGroup = activeConv?.type === "GROUP";
   const title =
-    activeConv?.title || otherUser?.fullName || otherUser?.username || "Чат";
+    activeConv?.title ||
+    (isGroup
+      ? activeConv?.members
+          .filter((m) => m.userId !== sessionUser?.id)
+          .map((m) => m.user.username)
+          .join(", ") || "Группа"
+      : otherUser?.fullName || otherUser?.username || "Чат");
   const avatar = activeConv?.avatarUrl || otherUser?.avatar || null;
   const isOnline = Boolean(activeConv?.isOnline);
+
+  const readByMessageId = useMemo(() => {
+    const map = new Map<string, UserPreview[]>();
+    for (const member of activeConv?.members ?? []) {
+      if (member.userId === sessionUser?.id || !member.lastReadMessageId) continue;
+      const existing = map.get(member.lastReadMessageId) ?? [];
+      existing.push(member.user);
+      map.set(member.lastReadMessageId, existing);
+    }
+    return map;
+  }, [activeConv?.members, sessionUser?.id]);
 
   const activeTypingUsers = activeId ? typingMap[activeId] ?? [] : [];
 
@@ -255,7 +388,7 @@ export function DirectPage() {
         <NotesBar
           currentUserId={sessionUser?.id}
           onSelectUser={(userId) => {
-            handleStartChat(userId);
+            handleStartChat([userId]);
           }}
         />
 
@@ -378,7 +511,11 @@ export function DirectPage() {
                     {title}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {isOnline ? "В сети" : "Был(а) недавно"}
+                    {isGroup
+                      ? `${activeConv?.members.length ?? 0} участн.`
+                      : isOnline
+                        ? "В сети"
+                        : "Был(а) недавно"}
                   </span>
                 </div>
               </div>
@@ -445,6 +582,7 @@ export function DirectPage() {
                     key={msg.id}
                     message={msg}
                     currentUserId={sessionUser?.id}
+                    seenBy={readByMessageId.get(msg.id)}
                     onOpenPost={openPostDetail}
                   />
                 ))
@@ -517,49 +655,105 @@ export function DirectPage() {
                 </div>
               )}
 
-              <div className="flex items-center gap-2 bg-secondary/60 rounded-full px-4 py-2 border border-border/50 focus-within:border-foreground/40 transition-colors">
-                <button
-                  type="button"
-                  onClick={() => setShowSchedulePicker((v) => !v)}
-                  className={`p-1 rounded-full transition-colors text-sm ${
-                    scheduledAt ? "text-primary font-semibold" : "text-muted-foreground hover:text-foreground"
-                  }`}
-                  title="Запланировать отправку"
-                >
-                  🕒
-                </button>
-                <input
-                  type="text"
-                  value={inputText}
-                  onChange={(e) => handleInputChange(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSendMessage();
-                    }
-                  }}
-                  placeholder={scheduledAt ? "Сообщение будет отправлено по расписанию..." : "Напишите сообщение..."}
-                  className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
-                />
+              {recordingSeconds !== null ? (
+                <div className="flex items-center justify-between gap-3 rounded-full border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-sm">
+                  <div className="flex items-center gap-2 font-medium text-rose-500">
+                    <span className="size-2.5 animate-pulse rounded-full bg-rose-500" />
+                    <span>
+                      Запись {Math.floor(recordingSeconds / 60)}:{String(recordingSeconds % 60).padStart(2, "0")}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={handleCancelVoice}
+                      className="text-xs text-muted-foreground hover:text-foreground"
+                    >
+                      Отмена
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSendVoice}
+                      className="text-xs font-semibold text-primary hover:opacity-80"
+                    >
+                      Отправить
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 bg-secondary/60 rounded-full px-4 py-2 border border-border/50 focus-within:border-foreground/40 transition-colors">
+                  <input
+                    ref={mediaInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (file) void handleUploadAttachment(file);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={uploadingMedia}
+                    onClick={() => mediaInputRef.current?.click()}
+                    className="p-1 text-muted-foreground hover:text-foreground transition-colors text-sm disabled:opacity-40"
+                    title="Отправить фото или видео"
+                  >
+                    {uploadingMedia ? <Spinner className="size-4" /> : "🖼️"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={uploadingMedia}
+                    onClick={() => void handleStartVoice()}
+                    className="p-1 text-muted-foreground hover:text-foreground transition-colors text-sm disabled:opacity-40"
+                    title="Записать голосовое сообщение"
+                  >
+                    🎙️
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowSchedulePicker((v) => !v)}
+                    className={`p-1 rounded-full transition-colors text-sm ${
+                      scheduledAt ? "text-primary font-semibold" : "text-muted-foreground hover:text-foreground"
+                    }`}
+                    title="Запланировать отправку"
+                  >
+                    🕒
+                  </button>
+                  <input
+                    type="text"
+                    value={inputText}
+                    onChange={(e) => handleInputChange(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        handleSendMessage();
+                      }
+                    }}
+                    placeholder={scheduledAt ? "Сообщение будет отправлено по расписанию..." : "Напишите сообщение..."}
+                    className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
+                  />
 
-                {inputText.trim() ? (
-                  <button
-                    onClick={handleSendMessage}
-                    disabled={sendMessageMutation.isPending}
-                    className="text-primary font-semibold text-sm hover:opacity-80 transition-opacity p-1"
-                  >
-                    {scheduledAt ? "Запланировать" : "Отправить"}
-                  </button>
-                ) : (
-                  <button
-                    onClick={handleSendHeart}
-                    className="p-1 text-rose-500 hover:scale-110 active:scale-90 transition-transform"
-                    title="Отправить сердечко"
-                  >
-                    <HeartIcon filled className="size-5" />
-                  </button>
-                )}
-              </div>
+                  {inputText.trim() ? (
+                    <button
+                      onClick={handleSendMessage}
+                      disabled={sendMessageMutation.isPending}
+                      className="text-primary font-semibold text-sm hover:opacity-80 transition-opacity p-1"
+                    >
+                      {scheduledAt ? "Запланировать" : "Отправить"}
+                    </button>
+                  ) : (
+                    <button
+                      onClick={handleSendHeart}
+                      className="p-1 text-rose-500 hover:scale-110 active:scale-90 transition-transform"
+                      title="Отправить сердечко"
+                    >
+                      <HeartIcon filled className="size-5" />
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </>
         ) : (
@@ -582,14 +776,14 @@ export function DirectPage() {
         )}
       </div>
 
-      {/* New Chat Modal */}
+      {/* New Chat / Group Modal */}
       {isNewChatModalOpen && (
         <NewChatDialog
           isOpen={isNewChatModalOpen}
           onClose={() => setIsNewChatModalOpen(false)}
-          onSelectUser={(user) => {
+          onCreateChat={(participantIds, groupTitle) => {
             setIsNewChatModalOpen(false);
-            handleStartChat(user.id);
+            handleStartChat(participantIds, groupTitle);
           }}
         />
       )}
@@ -600,12 +794,14 @@ export function DirectPage() {
 interface NewChatDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelectUser: (user: UserPreview) => void;
+  onCreateChat: (participantIds: string[], groupTitle?: string) => void;
 }
 
-function NewChatDialog({ isOpen, onClose, onSelectUser }: NewChatDialogProps) {
+function NewChatDialog({ isOpen, onClose, onCreateChat }: NewChatDialogProps) {
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [selected, setSelected] = useState<UserPreview[]>([]);
+  const [groupTitle, setGroupTitle] = useState("");
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(query.trim()), 300);
@@ -619,10 +815,46 @@ function NewChatDialog({ isOpen, onClose, onSelectUser }: NewChatDialogProps) {
   });
 
   const users = searchResults?.users ?? [];
+  const toggleUser = (user: UserPreview) => {
+    setSelected((prev) =>
+      prev.some((u) => u.id === user.id) ? prev.filter((u) => u.id !== user.id) : [...prev, user]
+    );
+  };
 
   return (
-    <Modal open={isOpen} onClose={onClose} title="Новое сообщение">
-      <div className="flex flex-col h-[400px]">
+    <Modal open={isOpen} onClose={onClose} title="Новое сообщение или группа">
+      <div className="flex flex-col h-[460px]">
+        {/* Selected chips */}
+        {selected.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 border-b border-separator px-3 py-2">
+            {selected.map((u) => (
+              <span
+                key={u.id}
+                className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2.5 py-0.5 text-xs font-semibold text-primary"
+              >
+                {u.username}
+                <button type="button" onClick={() => toggleUser(u)} className="hover:text-foreground">
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* Group title when > 1 user selected */}
+        {selected.length > 1 && (
+          <div className="border-b border-separator px-3 py-2">
+            <input
+              type="text"
+              value={groupTitle}
+              onChange={(e) => setGroupTitle(e.target.value)}
+              maxLength={100}
+              placeholder="Название группы (необязательно)..."
+              className="w-full bg-transparent text-sm text-foreground outline-none"
+            />
+          </div>
+        )}
+
         {/* Search Input */}
         <div className="flex items-center gap-2 p-3 border-b border-separator">
           <span className="text-sm font-semibold text-foreground shrink-0">Кому:</span>
@@ -644,29 +876,48 @@ function NewChatDialog({ isOpen, onClose, onSelectUser }: NewChatDialogProps) {
             </div>
           ) : users.length === 0 ? (
             <div className="flex justify-center py-10 text-xs text-muted-foreground">
-              {query ? "Пользователи не найдены" : "Введите имя или никнейм пользователя"}
+              {query ? "Пользователи не найдены" : "Выберите одного собеседника или нескольких для группы"}
             </div>
           ) : (
-            users.map((u) => (
-              <button
-                key={u.id}
-                onClick={() => onSelectUser(u)}
-                className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-secondary/60 transition-colors"
-              >
-                <Avatar src={u.avatar ?? null} alt={u.username} size="md" />
-                <div className="flex flex-col min-w-0">
-                  <span className="text-sm font-semibold text-foreground truncate">
-                    {u.username}
+            users.map((u) => {
+              const checked = selected.some((item) => item.id === u.id);
+              return (
+                <button
+                  key={u.id}
+                  type="button"
+                  onClick={() => toggleUser(u)}
+                  className="w-full flex items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-secondary/60 transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Avatar src={u.avatar ?? null} alt={u.username} size="md" />
+                    <div className="flex flex-col min-w-0">
+                      <span className="text-sm font-semibold text-foreground truncate">{u.username}</span>
+                      {u.fullName && (
+                        <span className="text-xs text-muted-foreground truncate">{u.fullName}</span>
+                      )}
+                    </div>
+                  </div>
+                  <span
+                    className={`flex size-5 shrink-0 items-center justify-center rounded-full border text-xs ${
+                      checked ? "border-primary bg-primary text-primary-foreground" : "border-separator"
+                    }`}
+                  >
+                    {checked ? "✓" : ""}
                   </span>
-                  {u.fullName && (
-                    <span className="text-xs text-muted-foreground truncate">
-                      {u.fullName}
-                    </span>
-                  )}
-                </div>
-              </button>
-            ))
+                </button>
+              );
+            })
           )}
+        </div>
+
+        <div className="border-t border-separator p-3">
+          <Button
+            className="w-full"
+            disabled={selected.length === 0}
+            onClick={() => onCreateChat(selected.map((u) => u.id), groupTitle)}
+          >
+            {selected.length > 1 ? `Создать группу (${selected.length})` : "Начать чат"}
+          </Button>
         </div>
       </div>
     </Modal>

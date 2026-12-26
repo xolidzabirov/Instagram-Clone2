@@ -28,7 +28,7 @@ export interface MessageReactionItem {
 
 export interface MessageMediaItem {
   id: string;
-  type: "IMAGE" | "VIDEO";
+  type: "IMAGE" | "VIDEO" | "AUDIO";
   width: number | null;
   height: number | null;
   blurhash: string | null;

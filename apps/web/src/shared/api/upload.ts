@@ -32,13 +32,14 @@ export async function uploadMedia(
   purpose: MediaPurpose,
   onProgress?: (fraction: number) => void
 ): Promise<MediaInfo> {
-  const type = mediaTypeOf(file.type);
+  const mime = (file.type.split(";")[0] ?? "").trim().toLowerCase();
+  const type = mediaTypeOf(mime);
   if (!type) throw new ApiError(400, "UNSUPPORTED_MEDIA", file.type || "unknown type");
 
   const { data: upload } = await http.post<MediaUpload>("/media/uploads", {
     type,
     purpose,
-    mime: file.type,
+    mime,
     sizeBytes: file.size,
   });
 
@@ -48,7 +49,7 @@ export async function uploadMedia(
   await client.request({
     method: upload.method,
     url: target,
-    headers: { ...upload.headers, "Content-Type": file.type },
+    headers: { ...upload.headers, "Content-Type": mime },
     data: file,
     timeout: 0,
     onUploadProgress: (event) => event.total && onProgress?.(event.loaded / event.total),

@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import type { MessageItem } from "@ig/shared";
+import type { MessageItem, UserPreview } from "@ig/shared";
 import { formatTimeAgo, useClientNow } from "@/shared/lib";
+import { Avatar } from "@/shared/ui";
 import {
   useDeleteMessage,
   useEditMessage,
@@ -16,12 +17,13 @@ import { useDirectStore } from "../model/useDirectStore";
 interface MessageBubbleProps {
   message: MessageItem;
   currentUserId?: string | null;
+  seenBy?: UserPreview[];
   onOpenPost?: (postId: string) => void;
 }
 
 const QUICK_EMOJIS = ["❤️", "😂", "😮", "😢", "👏", "🔥"];
 
-export function MessageBubble({ message, currentUserId, onOpenPost }: MessageBubbleProps) {
+export function MessageBubble({ message, currentUserId, seenBy, onOpenPost }: MessageBubbleProps) {
   const isMe = message.senderId === currentUserId;
   const setReplyingTo = useDirectStore((s) => s.setReplyingTo);
 
@@ -252,12 +254,31 @@ export function MessageBubble({ message, currentUserId, onOpenPost }: MessageBub
                 </div>
               )}
 
-              {/* Media image */}
+              {/* Media image / video / audio */}
               {message.media && (
                 <div className="relative rounded-lg overflow-hidden max-w-[260px] aspect-auto mb-1">
-                  {message.media.urls["640"] || message.media.urls["original"] ? (
+                  {message.media.type === "AUDIO" ? (
+                    <div className="flex flex-col gap-1 py-1">
+                      <span className="text-[11px] opacity-80">🎤 Голосовое сообщение</span>
+                      <audio
+                        controls
+                        preload="metadata"
+                        src={message.media.urls["audio"] || message.media.urls["original"]}
+                        className="h-9 max-w-[230px]"
+                      />
+                    </div>
+                  ) : message.media.type === "VIDEO" ? (
+                    <video
+                      controls
+                      playsInline
+                      preload="metadata"
+                      poster={message.media.urls["poster"]}
+                      src={message.media.urls["mp4"] || message.media.urls["original"]}
+                      className="max-h-[280px] max-w-[260px] rounded-lg object-cover"
+                    />
+                  ) : message.media.urls["640"] || message.media.urls["1080"] || message.media.urls["original"] ? (
                     <Image
-                      src={message.media.urls["640"] || message.media.urls["original"]}
+                      src={message.media.urls["640"] || message.media.urls["1080"] || message.media.urls["original"]}
                       alt="Media attachment"
                       width={message.media.width || 300}
                       height={message.media.height || 300}
@@ -325,6 +346,18 @@ export function MessageBubble({ message, currentUserId, onOpenPost }: MessageBub
               </button>
             );
           })}
+        </div>
+      )}
+
+      {/* Read receipt ("Просмотрено") */}
+      {seenBy && seenBy.length > 0 && (
+        <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-muted-foreground">
+          <span>Просмотрено</span>
+          <div className="flex -space-x-1">
+            {seenBy.slice(0, 4).map((viewer) => (
+              <Avatar key={viewer.id} src={viewer.avatar} alt={viewer.username} size="xs" className="!size-3.5" />
+            ))}
+          </div>
         </div>
       )}
     </div>
