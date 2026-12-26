@@ -28,6 +28,7 @@ export const ru = {
   menu: {
     settings: "Настройки",
     saved: "Сохранённое",
+    archive: "Архив",
     map: "Карта публикаций",
     appearance: "Оформление",
     themeSystem: "Как в системе",
@@ -542,6 +543,19 @@ export const ru = {
     openPost: "Открыть публикацию",
     openLocation: "Все фото локации",
     selectPin: "Нажмите на маркер на карте, чтобы увидеть публикацию.",
+  },
+  archive: {
+    title: "Архив",
+    subtitle: "Ваши архивные публикации и прошедшие истории",
+    storiesTab: "Истории",
+    postsTab: "Публикации",
+    emptyStories: "В архиве пока нет историй.",
+    emptyPosts: "Нет архивных публикаций.",
+    restore: "Показать в профиле",
+    restored: "Публикация восстановлена в профиле.",
+    views: "{count} просм.",
+    activeBadge: "Активна",
+    expiredBadge: "Истекла",
   },
   time: {
     now: "только что",

@@ -1,9 +1,10 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   Highlight,
   HighlightDetail,
+  Paginated,
   Story,
   StoryTrayItem,
   StoryViewer,
@@ -29,6 +30,17 @@ export function useStoryTray() {
     queryKey: storyKeys.tray(),
     queryFn: storyApi.tray,
     staleTime: 60 * 1000,
+  });
+}
+
+/** Archived and active stories of the signed-in user */
+export function useStoryArchive(enabled = true) {
+  return useInfiniteQuery<Paginated<Story>>({
+    queryKey: storyKeys.archive(),
+    queryFn: ({ pageParam }) => storyApi.archive(pageParam as string | undefined),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    enabled,
   });
 }
 

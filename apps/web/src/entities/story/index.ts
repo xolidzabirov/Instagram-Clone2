@@ -2,6 +2,7 @@ export { StoryRing } from "./ui/StoryRing";
 export { storyApi } from "./api/storyApi";
 export {
   storyKeys,
+  useStoryArchive,
   useStoryTray,
   useUserStories,
   useStoryViewers,

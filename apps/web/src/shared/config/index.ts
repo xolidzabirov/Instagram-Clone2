@@ -9,6 +9,7 @@ export const ROUTES = {
   explore: "/explore",
   explorePeople: "/explore/people",
   map: "/map",
+  archive: "/archive",
   reels: "/reels",
   direct: "/direct",
   /** Redirects to the signed-in user's own profile */

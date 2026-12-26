@@ -13,6 +13,7 @@ export const postKeys = {
   grids: (username: string) => ["posts", "grid", username.toLowerCase()] as const,
   grid: (username: string, tab: GridTab) => ["posts", "grid", username.toLowerCase(), tab] as const,
   drafts: () => ["posts", "drafts"] as const,
+  archived: () => ["posts", "archived"] as const,
   map: (query: MapPostsQuery) => ["posts", "map", query] as const,
   detail: (id: string) => ["posts", "detail", id] as const,
   /** Prefix of every feed mode */
@@ -91,5 +92,27 @@ export function useMapPosts(query: MapPostsQuery, enabled = true) {
     queryKey: postKeys.map(query),
     queryFn: () => postApi.mapPosts(query),
     enabled,
+  });
+}
+
+export function useArchivedPosts(enabled = true) {
+  return useInfiniteQuery({
+    queryKey: postKeys.archived(),
+    queryFn: ({ pageParam }) => postApi.archived(pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    enabled,
+  });
+}
+
+export function useUnarchivePost() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => postApi.unarchive(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: postKeys.archived() });
+      void queryClient.invalidateQueries({ queryKey: postKeys.allGrids() });
+      void queryClient.invalidateQueries({ queryKey: postKeys.feeds() });
+    },
   });
 }

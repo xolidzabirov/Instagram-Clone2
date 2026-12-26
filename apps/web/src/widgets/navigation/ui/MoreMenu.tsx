@@ -5,6 +5,7 @@ import { useTranslations } from "@/shared/i18n";
 import { cn } from "@/shared/lib";
 import {
   BookmarkIcon,
+  ClockIcon,
   Dropdown,
   DropdownItem,
   DropdownLink,
@@ -42,6 +43,9 @@ export function MoreMenu({ collapsed }: { collapsed: boolean }) {
       </DropdownLink>
       <DropdownLink href={username ? profileRoute(username, "saved") : ROUTES.profile} icon={<BookmarkIcon />}>
         {t("menu.saved")}
+      </DropdownLink>
+      <DropdownLink href={ROUTES.archive} icon={<ClockIcon />}>
+        {t("menu.archive")}
       </DropdownLink>
       <DropdownLink href={ROUTES.map} icon={<ExploreIcon />}>
         {t("menu.map")}

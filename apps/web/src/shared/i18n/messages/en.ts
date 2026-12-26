@@ -29,6 +29,7 @@ export const en: Messages = {
   menu: {
     settings: "Settings",
     saved: "Saved",
+    archive: "Archive",
     map: "Photo Map",
     appearance: "Appearance",
     themeSystem: "System",
@@ -543,6 +544,19 @@ export const en: Messages = {
     openPost: "View post",
     openLocation: "More from this place",
     selectPin: "Select a pin on the map to preview the post.",
+  },
+  archive: {
+    title: "Archive",
+    subtitle: "Your archived posts and past stories",
+    storiesTab: "Stories",
+    postsTab: "Posts",
+    emptyStories: "No archived stories yet.",
+    emptyPosts: "No archived posts yet.",
+    restore: "Show on profile",
+    restored: "Post restored to your profile.",
+    views: "{count} views",
+    activeBadge: "Active",
+    expiredBadge: "Expired",
   },
   time: {
     now: "just now",

@@ -12,6 +12,7 @@ import {
   PiChatCircle,
   PiCheck,
   PiCheckCircle,
+  PiClockCounterClockwise,
   PiCompass,
   PiCompassFill,
   PiDotsThree,
@@ -131,3 +132,4 @@ export const CropIcon = single(PiCornersOut);
 export const ZoomIcon = single(PiMagnifyingGlassPlus);
 export const LocationIcon = single(PiMapPin);
 export const ChevronUpIcon = single(PiCaretUp);
+export const ClockIcon = single(PiClockCounterClockwise);

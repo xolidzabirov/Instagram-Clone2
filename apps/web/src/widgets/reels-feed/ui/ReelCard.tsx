@@ -60,6 +60,8 @@ export function ReelCard({
   const [isPaused, setIsPaused] = useState(false);
   const [captionExpanded, setCaptionExpanded] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
 
   const { trigger, burst } = useHeartBurst();
   const { like, toggle } = useLikePost(reel);
@@ -173,6 +175,8 @@ export function ReelCard({
             loop
             playsInline
             preload="metadata"
+            onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+            onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
             aria-label={mediaItem?.altText ?? reel.caption}
             className="size-full object-cover"
           />
@@ -215,7 +219,7 @@ export function ReelCard({
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-60 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
 
         {/* Bottom Metadata Overlay */}
-        <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col gap-2.5 p-4 text-white">
+        <div className="absolute inset-x-0 bottom-2 z-10 flex flex-col gap-2.5 p-4 text-white">
           <div className="flex items-center gap-2.5">
             <Link
               href={profileRoute(reel.author.username)}
@@ -282,6 +286,30 @@ export function ReelCard({
             </div>
           )}
         </div>
+
+        {/* Interactive Video Seek Bar */}
+        {videoSrc && duration > 0 && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
+            className="group/seek absolute inset-x-0 bottom-0 z-30 flex h-4 items-end px-2 pb-1 cursor-pointer"
+          >
+            <input
+              type="range"
+              min={0}
+              max={duration}
+              step={0.05}
+              value={Math.min(currentTime, duration)}
+              onChange={(e) => {
+                const next = Number(e.target.value);
+                setCurrentTime(next);
+                if (videoRef.current) videoRef.current.currentTime = next;
+              }}
+              aria-label="Seek video"
+              className="h-1 w-full cursor-pointer appearance-none rounded-full bg-white/30 accent-white transition-all group-hover/seek:h-1.5"
+            />
+          </div>
+        )}
       </div>
 
       {/* Right Side Action Bar */}

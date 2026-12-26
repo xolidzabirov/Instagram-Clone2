@@ -21,6 +21,8 @@ export const postApi = {
   },
   drafts: (cursor?: string) =>
     http.get<Paginated<PostPreview>>("/posts/drafts", { params: { cursor, limit: 24 } }).then((res) => res.data),
+  archived: (cursor?: string) =>
+    http.get<Paginated<PostPreview>>("/posts/archived", { params: { cursor, limit: 24 } }).then((res) => res.data),
   publishDraft: (id: string) => http.post<Post>(`/posts/${id}/publish`).then((res) => res.data),
   reorder: (postIds: string[]) => http.patch("/posts/reorder", { postIds }).then(() => undefined),
   mapPosts: (params: MapPostsQuery) =>
@@ -32,6 +34,7 @@ export const postApi = {
   update: (id: string, body: UpdatePostInput) => http.patch<Post>(`/posts/${id}`, body).then((res) => res.data),
   remove: (id: string) => http.delete(`/posts/${id}`).then(() => undefined),
   archive: (id: string) => http.post(`/posts/${id}/archive`).then(() => undefined),
+  unarchive: (id: string) => http.delete(`/posts/${id}/archive`).then(() => undefined),
   like: (id: string, value: boolean) =>
     (value ? http.put(`/posts/${id}/like`) : http.delete(`/posts/${id}/like`)).then(
       (res) => res.data as { liked: boolean; likesCount: number | null }
