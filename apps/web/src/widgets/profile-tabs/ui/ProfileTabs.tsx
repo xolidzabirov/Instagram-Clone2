@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { profileRoute, type ProfileTab } from "@/shared/config";
 import { useTranslations } from "@/shared/i18n";
 import { cn } from "@/shared/lib";
-import { BookmarkIcon, GridIcon, ReelTabIcon, TaggedIcon } from "@/shared/ui";
+import { BookmarkIcon, GridIcon, ReelTabIcon, RepostIcon, TaggedIcon } from "@/shared/ui";
 
 interface ProfileTabsProps {
   username: string;
@@ -14,13 +14,14 @@ interface ProfileTabsProps {
   isMe: boolean;
 }
 
-/** Posts · Reels · Saved · Tagged as links (each tab has its own URL, like Instagram) */
+/** Posts · Reels · Reposts · Saved · Tagged as links (each tab has its own URL, like Instagram) */
 export function ProfileTabs({ username, active, isMe }: ProfileTabsProps) {
   const t = useTranslations("profile");
 
   const tabs: { value: ProfileTab; label: string; icon: ReactNode }[] = [
     { value: "posts", label: t("tabPosts"), icon: <GridIcon /> },
     { value: "reels", label: t("tabReels"), icon: <ReelTabIcon /> },
+    { value: "reposts", label: t("tabReposts"), icon: <RepostIcon /> },
     ...(isMe ? [{ value: "saved" as const, label: t("tabSaved"), icon: <BookmarkIcon /> }] : []),
     { value: "tagged", label: t("tabTagged"), icon: <TaggedIcon /> },
   ];

@@ -18,12 +18,13 @@ export const ROUTES = {
   settings: "/accounts/settings",
   login: "/login",
   register: "/register",
+  verifyEmail: "/verify-email",
   resetPassword: "/reset-password",
 } as const;
 
-export type ProfileTab = "posts" | "reels" | "tagged" | "saved";
+export type ProfileTab = "posts" | "reels" | "reposts" | "tagged" | "saved";
 
-/** `/{username}` and its tabs: `/{username}/reels`, `/tagged`, `/saved` */
+/** `/{username}` and its tabs: `/{username}/reels`, `/reposts`, `/tagged`, `/saved` */
 export function profileRoute(username: string, tab: ProfileTab = "posts") {
   return tab === "posts" ? `/${username}` : `/${username}/${tab}`;
 }

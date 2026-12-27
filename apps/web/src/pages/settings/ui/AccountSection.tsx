@@ -6,13 +6,14 @@ import { ROUTES } from "@/shared/config";
 import { useTranslations } from "@/shared/i18n";
 import { Button, ButtonLink, Modal, PasswordInput, toast } from "@/shared/ui";
 import { useDeactivateAccount, useDeleteAccount } from "@/entities/setting";
-import { useSessionStore } from "@/entities/session";
+import { useSession, useSessionStore } from "@/entities/session";
 import { LanguageSwitcher } from "@/features/change-language";
 import { ThemeSwitcher } from "@/features/toggle-theme";
 
 export function AccountSection() {
   const t = useTranslations("settings.account");
   const common = useTranslations("common");
+  const user = useSession();
   const clearSession = useSessionStore((s) => s.clear);
 
   const [action, setAction] = useState<"deactivate" | "delete" | null>(null);
@@ -42,6 +43,23 @@ export function AccountSection() {
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-separator p-4">
         <ThemeSwitcher />
         <LanguageSwitcher />
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-separator p-4">
+        <div>
+          <p className="text-sm font-semibold text-foreground">{t("emailStatus")}</p>
+          <p className="text-xs text-muted">
+            {user?.email} ·{" "}
+            <span className={user?.emailVerified ? "text-primary font-medium" : "text-danger font-medium"}>
+              {user?.emailVerified ? t("emailVerifiedBadge") : t("emailUnverifiedBadge")}
+            </span>
+          </p>
+        </div>
+        {!user?.emailVerified && (
+          <ButtonLink href={ROUTES.verifyEmail} variant="primary" size="sm">
+            {t("verifyEmailBtn")}
+          </ButtonLink>
+        )}
       </div>
 
       <div>

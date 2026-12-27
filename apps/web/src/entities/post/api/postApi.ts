@@ -11,7 +11,7 @@ import type {
 } from "@ig/shared";
 import { http } from "@/shared/api";
 
-export type GridTab = "posts" | "reels" | "tagged" | "saved";
+export type GridTab = "posts" | "reels" | "reposts" | "tagged" | "saved";
 
 export const postApi = {
   /** Profile grids; "saved" is the viewer's own saved posts (all collections) */

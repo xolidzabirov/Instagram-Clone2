@@ -7,7 +7,7 @@ import { useState } from "react";
 import type { ProfileTab } from "@/shared/config";
 import { useTranslations } from "@/shared/i18n";
 import { useInfiniteScroll } from "@/shared/lib";
-import { BookmarkIcon, Button, CameraIcon, ChevronLeftIcon, ChevronRightIcon, EmptyState, ReelTabIcon, Spinner, TaggedIcon, toast } from "@/shared/ui";
+import { BookmarkIcon, Button, CameraIcon, ChevronLeftIcon, ChevronRightIcon, EmptyState, ReelTabIcon, RepostIcon, Spinner, TaggedIcon, toast } from "@/shared/ui";
 import { PostGrid, PostGridSkeleton, useProfileGrid, useReorderPosts } from "@/entities/post";
 import { useCreatePostModal } from "@/features/create-post";
 
@@ -24,6 +24,8 @@ function EmptyGrid({ tab, isMe }: { tab: ProfileTab; isMe: boolean }) {
   switch (tab) {
     case "saved":
       return <EmptyState icon={<BookmarkIcon />} title={t("emptySavedTitle")} description={t("emptySavedText")} />;
+    case "reposts":
+      return <EmptyState icon={<RepostIcon />} title={isMe ? t("emptyRepostsOwnTitle") : t("emptyRepostsTitle")} />;
     case "tagged":
       return isMe ? (
         <EmptyState icon={<TaggedIcon />} title={t("emptyTaggedOwnTitle")} description={t("emptyTaggedOwnText")} />
