@@ -29,6 +29,14 @@ const envSchema = z.object({
   SMTP_URL: z.string().optional(),
   MAIL_FROM: z.string().default("Instagram Clone <no-reply@instagram.local>"),
 
+  /** Optional Redis URL (e.g. redis://localhost:6379) for BullMQ background job queue */
+  REDIS_URL: z.string().optional(),
+
+  /** Optional Web Push VAPID keys */
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().default("mailto:no-reply@instagram.local"),
+
   /** Base URL clients use to reach this API (upload URLs are built from it) */
   API_PUBLIC_URL: z.string().default("http://localhost:3003"),
 

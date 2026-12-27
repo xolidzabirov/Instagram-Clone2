@@ -63,6 +63,11 @@ export default function ProfileTabScreen() {
                   <Text style={[styles.btnText, { color: palette.foreground }]}>Создать пост</Text>
                 </Pressable>
               </Link>
+              <Link href="/settings" asChild>
+                <Pressable style={[styles.btn, { backgroundColor: palette.control }]}>
+                  <Text style={[styles.btnText, { color: palette.foreground }]}>Настройки</Text>
+                </Pressable>
+              </Link>
               <Pressable onPress={() => void signOut()} style={[styles.btn, { backgroundColor: palette.control }]}>
                 <Text style={[styles.btnText, { color: palette.danger }]}>Выйти</Text>
               </Pressable>

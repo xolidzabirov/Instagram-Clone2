@@ -1,10 +1,12 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable, Logger, Optional, type OnModuleInit } from "@nestjs/common";
 import { OnEvent } from "@nestjs/event-emitter";
 import type {
+  DeletePushSubscriptionInput,
   Notification,
   NotificationSettings,
   Paginated,
   PaginationInput,
+  PushSubscriptionInput,
   UnreadCounts,
   UpdateNotificationSettingsInput,
 } from "@ig/shared";
@@ -17,24 +19,43 @@ import {
   type UserTaggedEvent,
 } from "../../common/events/events";
 import { decodeCursor, encodeCursor } from "../../common/pagination/cursor";
+import { countUnreadMessagesForUser } from "../../common/unread/count-unread-messages";
+import { ENV } from "../../config/config.module";
+import type { Env } from "../../config/env";
 import type {
   NotificationLevel as PrismaNotificationLevel,
   NotificationType as PrismaNotificationType,
   Prisma,
 } from "../../generated/prisma/client";
 import { PrismaService } from "../../infra/prisma/prisma.service";
+import { JobQueue } from "../../infra/queue/job-queue";
 import { RealtimeGateway } from "../../infra/realtime/realtime.gateway";
 import { NotificationPresenter, notificationInclude } from "./notification.presenter";
 
+const PUSH_DELIVER_JOB = "notifications.push-deliver";
+
+interface PushDeliverPayload {
+  recipientId: string;
+  title: string;
+  body: string;
+  data: Record<string, string>;
+}
+
 @Injectable()
-export class NotificationsService {
+export class NotificationsService implements OnModuleInit {
   private readonly logger = new Logger(NotificationsService.name);
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeGateway,
-    private readonly presenter: NotificationPresenter
+    private readonly presenter: NotificationPresenter,
+    private readonly queue: JobQueue,
+    @Optional() @Inject(ENV) private readonly env?: Env
   ) {}
+
+  onModuleInit() {
+    this.queue.register<PushDeliverPayload>(PUSH_DELIVER_JOB, (payload) => this.deliverPush(payload));
+  }
 
   async list(userId: string, page: PaginationInput): Promise<Paginated<Notification>> {
     const limit = page.limit ?? 30;
@@ -93,10 +114,13 @@ export class NotificationsService {
   }
 
   async getUnreadCount(userId: string): Promise<UnreadCounts> {
-    const count = await this.prisma.notification.count({
-      where: { recipientId: userId, readAt: null },
-    });
-    return { notifications: count, messages: 0 };
+    const [notifications, messages] = await Promise.all([
+      this.prisma.notification.count({
+        where: { recipientId: userId, readAt: null },
+      }),
+      countUnreadMessagesForUser(this.prisma, userId),
+    ]);
+    return { notifications, messages };
   }
 
   async markAllRead(userId: string): Promise<void> {
@@ -105,7 +129,56 @@ export class NotificationsService {
       data: { readAt: new Date() },
     });
 
-    this.realtime.sendUnread(userId, { notifications: 0, messages: 0 });
+    const messages = await countUnreadMessagesForUser(this.prisma, userId);
+    this.realtime.sendUnread(userId, { notifications: 0, messages });
+  }
+
+  getVapidPublicKey(): string | null {
+    return this.env?.VAPID_PUBLIC_KEY?.trim() || null;
+  }
+
+  async registerPushSubscription(userId: string, input: PushSubscriptionInput): Promise<void> {
+    if (input.platform === "EXPO") {
+      await this.prisma.pushSubscription.upsert({
+        where: { expoToken: input.expoToken },
+        create: {
+          userId,
+          platform: "EXPO",
+          expoToken: input.expoToken,
+        },
+        update: { userId },
+      });
+      return;
+    }
+
+    await this.prisma.pushSubscription.upsert({
+      where: { endpoint: input.endpoint },
+      create: {
+        userId,
+        platform: "WEB",
+        endpoint: input.endpoint,
+        p256dh: input.p256dh ?? null,
+        auth: input.auth ?? null,
+      },
+      update: {
+        userId,
+        p256dh: input.p256dh ?? null,
+        auth: input.auth ?? null,
+      },
+    });
+  }
+
+  async unregisterPushSubscription(userId: string, input: DeletePushSubscriptionInput): Promise<void> {
+    if (input.expoToken) {
+      await this.prisma.pushSubscription.deleteMany({
+        where: { userId, expoToken: input.expoToken },
+      });
+    }
+    if (input.endpoint) {
+      await this.prisma.pushSubscription.deleteMany({
+        where: { userId, endpoint: input.endpoint },
+      });
+    }
   }
 
   async getSettings(userId: string): Promise<NotificationSettings> {
@@ -333,15 +406,88 @@ export class NotificationsService {
       // Realtime emit
       this.realtime.sendToUser(params.recipientId, "notification:new", presented);
 
-      const unreadCount = await this.prisma.notification.count({
-        where: { recipientId: params.recipientId, readAt: null },
-      });
+      const [unreadCount, messagesCount] = await Promise.all([
+        this.prisma.notification.count({
+          where: { recipientId: params.recipientId, readAt: null },
+        }),
+        countUnreadMessagesForUser(this.prisma, params.recipientId),
+      ]);
       this.realtime.sendUnread(params.recipientId, {
         notifications: unreadCount,
-        messages: 0,
+        messages: messagesCount,
       });
+
+      if (!settings || settings.pushEnabled) {
+        this.queue.enqueue<PushDeliverPayload>(PUSH_DELIVER_JOB, {
+          recipientId: params.recipientId,
+          title: presented.actor.username,
+          body: this.describePushBody(params.type, presented.actor.username),
+          data: {
+            notificationId: row.id,
+            type: params.type,
+            ...(params.postId ? { postId: params.postId } : {}),
+          },
+        });
+      }
     } catch (err) {
       this.logger.error("Failed to record notification", err);
+    }
+  }
+
+  private describePushBody(type: PrismaNotificationType, username: string): string {
+    switch (type) {
+      case "LIKE":
+        return `${username} liked your post`;
+      case "REPOST":
+        return `${username} reposted your post`;
+      case "COMMENT":
+        return `${username} commented on your post`;
+      case "COMMENT_REPLY":
+        return `${username} replied to your comment`;
+      case "COMMENT_LIKE":
+        return `${username} liked your comment`;
+      case "FOLLOW":
+        return `${username} started following you`;
+      case "FOLLOW_REQUEST":
+        return `${username} requested to follow you`;
+      case "FOLLOW_ACCEPTED":
+        return `${username} accepted your follow request`;
+      case "MENTION":
+        return `${username} mentioned you`;
+      case "TAG":
+        return `${username} tagged you in a post`;
+      case "STORY_MENTION":
+        return `${username} mentioned you in their story`;
+    }
+  }
+
+  private async deliverPush(payload: PushDeliverPayload): Promise<void> {
+    if (this.env?.NODE_ENV === "test") return;
+
+    const subs = await this.prisma.pushSubscription.findMany({
+      where: { userId: payload.recipientId },
+    });
+    if (subs.length === 0) return;
+
+    const expoTokens = subs.filter((s) => s.platform === "EXPO" && s.expoToken).map((s) => s.expoToken!);
+    if (expoTokens.length > 0) {
+      try {
+        await fetch("https://exp.push.notification/api/v2/push/send", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify(
+            expoTokens.map((to) => ({
+              to,
+              title: payload.title,
+              body: payload.body,
+              data: payload.data,
+              sound: "default",
+            }))
+          ),
+        });
+      } catch (err) {
+        this.logger.warn(`Expo push delivery failed: ${err instanceof Error ? err.message : err}`);
+      }
     }
   }
 }

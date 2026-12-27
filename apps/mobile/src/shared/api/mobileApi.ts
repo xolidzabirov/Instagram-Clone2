@@ -100,8 +100,18 @@ export const mobileApi = {
   // Notifications & Push
   getNotifications: (cursor?: string) =>
     mobileHttp.get<Paginated<Notification>>("/notifications", { params: { cursor, limit: 30 } }).then((r) => r.data),
+  getNotificationSettings: () =>
+    mobileHttp.get<{ pushEnabled: boolean; likes: string; comments: string; follows: string; mentions: string; messages: string }>("/notifications/settings").then((r) => r.data),
+  updateNotificationSettings: (body: { pushEnabled?: boolean }) =>
+    mobileHttp.patch<{ pushEnabled: boolean }>("/notifications/settings", body).then((r) => r.data),
   registerExpoPushToken: (expoToken: string) =>
     mobileHttp.post("/push/subscriptions", { platform: "EXPO", expoToken }).then(() => undefined),
+
+  // Settings & Privacy
+  updatePrivacy: (isPrivate: boolean) =>
+    mobileHttp.patch("/users/me", { isPrivate }).then((r) => r.data),
+  getMyTopics: () =>
+    mobileHttp.get<Array<{ id: string; name: string; slug: string; weight: number }>>("/topics/me").then((r) => r.data),
 
   // Media Upload (presign -> PUT -> confirm)
   presignUpload: (body: { purpose: "POST" | "REEL" | "STORY" | "AVATAR"; type: "IMAGE" | "VIDEO"; mime: string; sizeBytes: number }) =>

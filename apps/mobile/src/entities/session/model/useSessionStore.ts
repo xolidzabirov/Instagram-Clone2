@@ -14,6 +14,7 @@ interface SessionState {
   status: "loading" | "authed" | "guest";
   bootstrap: () => Promise<void>;
   applyAuth: (auth: AuthResponse) => Promise<void>;
+  setUser: (user: CurrentUser) => void;
   signOut: () => Promise<void>;
 }
 
@@ -54,6 +55,8 @@ export const useSessionStore = create<SessionState>((set) => ({
     connectSocket(auth.accessToken);
     set({ user: auth.user, status: "authed" });
   },
+
+  setUser: (user) => set({ user }),
 
   signOut: async () => {
     try {

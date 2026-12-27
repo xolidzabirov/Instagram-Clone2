@@ -23,6 +23,7 @@ export default function RootLayout() {
         <Stack.Screen name="story/[userId]" options={{ headerShown: false, presentation: "fullScreenModal" }} />
         <Stack.Screen name="direct/[id]" options={{ title: "Чат" }} />
         <Stack.Screen name="user/[username]" options={{ title: "Профиль" }} />
+        <Stack.Screen name="settings" options={{ title: "Настройки" }} />
       </Stack>
     </AppProviders>
   );

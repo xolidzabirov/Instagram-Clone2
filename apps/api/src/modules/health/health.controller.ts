@@ -1,16 +1,20 @@
-import { Controller, Get, Header, HttpStatus } from "@nestjs/common";
+import { Controller, Get, Header, HttpStatus, Optional } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { SkipThrottle } from "@nestjs/throttler";
 import { Public } from "../../common/auth/auth-context";
 import { AppError } from "../../common/errors/app-error";
 import { PrismaService } from "../../infra/prisma/prisma.service";
+import { JobQueue } from "../../infra/queue/job-queue";
 
 @ApiTags("health")
 @Public()
 @SkipThrottle()
 @Controller("health")
 export class HealthController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly queue?: JobQueue
+  ) {}
 
   @Get()
   @ApiOperation({ summary: "Liveness and readiness check" })
@@ -30,6 +34,7 @@ export class HealthController {
       status: "ok",
       database: "up",
       dbLatencyMs: Date.now() - start,
+      queueDriver: this.queue?.driver ?? "memory",
       uptime: Math.round(process.uptime()),
     };
   }

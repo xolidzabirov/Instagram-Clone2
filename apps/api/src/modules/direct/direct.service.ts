@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  type OnModuleInit,
 } from "@nestjs/common";
 import { OnEvent } from "@nestjs/event-emitter";
 import type {
@@ -18,8 +19,10 @@ import type {
   UpdateConversationInput,
 } from "@ig/shared";
 import { DomainEvents, type StoryEvent } from "../../common/events/events";
+import { countUnreadMessagesForUser } from "../../common/unread/count-unread-messages";
 import type { MessageType, Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infra/prisma/prisma.service";
+import { JobQueue } from "../../infra/queue/job-queue";
 import { RealtimeGateway } from "../../infra/realtime/realtime.gateway";
 import {
   DirectPresenter,
@@ -27,13 +30,34 @@ import {
   messageInclude,
 } from "./direct.presenter";
 
+const DIRECT_SCHEDULED_MESSAGE_JOB = "direct.scheduled-message";
+
+interface ScheduledMessagePayload {
+  messageId: string;
+  conversationId: string;
+  senderId: string;
+  memberIds: string[];
+}
+
 @Injectable()
-export class DirectService {
+export class DirectService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly presenter: DirectPresenter,
-    private readonly realtime: RealtimeGateway
+    private readonly realtime: RealtimeGateway,
+    private readonly queue: JobQueue
   ) {}
+
+  onModuleInit() {
+    this.queue.register<ScheduledMessagePayload>(DIRECT_SCHEDULED_MESSAGE_JOB, (payload) =>
+      this.deliverScheduledMessage(
+        payload.messageId,
+        payload.conversationId,
+        payload.senderId,
+        payload.memberIds
+      )
+    );
+  }
 
   async listConversations(
     userId: string,
@@ -495,10 +519,16 @@ export class DirectService {
 
     if (isScheduledFuture && scheduledAtDate) {
       const delayMs = Math.min(scheduledAtDate.getTime() - Date.now(), 2_147_483_647);
-      const timer = setTimeout(() => {
-        void this.deliverScheduledMessage(message.id, conversationId, userId, member.conversation.members.map((m) => m.userId));
-      }, delayMs);
-      timer.unref();
+      this.queue.enqueue<ScheduledMessagePayload>(
+        DIRECT_SCHEDULED_MESSAGE_JOB,
+        {
+          messageId: message.id,
+          conversationId,
+          senderId: userId,
+          memberIds: member.conversation.members.map((m) => m.userId),
+        },
+        { delayMs, jobId: `sched-${message.id}`, attempts: 2 }
+      );
       return presented;
     }
 
@@ -748,27 +778,7 @@ export class DirectService {
   }
 
   async countUnreadMessages(userId: string): Promise<number> {
-    const members = await this.prisma.conversationMember.findMany({
-      where: { userId, status: "ACTIVE" },
-      include: {
-        lastReadMessage: { select: { createdAt: true } },
-      },
-    });
-
-    let total = 0;
-    for (const m of members) {
-      const since = m.lastReadMessage?.createdAt ?? m.joinedAt;
-      const count = await this.prisma.message.count({
-        where: {
-          conversationId: m.conversationId,
-          senderId: { not: userId },
-          createdAt: { gt: since },
-          deletedAt: null,
-        },
-      });
-      if (count > 0) total += count;
-    }
-    return total;
+    return countUnreadMessagesForUser(this.prisma, userId);
   }
 
   private async sendUnreadCount(userId: string) {

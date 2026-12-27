@@ -8,4 +8,3 @@ export {
 } from "./model/cache";
 export { CommentItem } from "./ui/CommentItem";
 export { CommentSkeleton } from "./ui/CommentSkeleton";
-export { useCommentStore } from "./model/useCommentStore";

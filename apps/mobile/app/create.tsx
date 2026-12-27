@@ -68,8 +68,10 @@ export default function CreateScreen() {
           locationId: null,
           tags: [],
           altTexts: {},
+          slideCaptions: {},
           hideLikes: false,
           commentsDisabled: false,
+          isDraft: false,
         });
       }
       router.back();

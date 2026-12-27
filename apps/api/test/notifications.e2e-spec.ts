@@ -138,4 +138,48 @@ describe("realtime and notifications (BE-14)", () => {
 
     expect(patchRes.body.likes).toBe("OFF");
   });
+
+  it("registers/removes push subscriptions and counts unread direct messages", async () => {
+    const sender = await registerUser(app, "push_sender");
+    const recipient = await registerUser(app, "push_recipient");
+
+    const vapidRes = await http().get(`${API}/push/vapid-key`).expect(200);
+    expect(vapidRes.body).toHaveProperty("publicKey");
+
+    await http()
+      .post(`${API}/push/subscriptions`)
+      .set(authed(recipient.token))
+      .send({ platform: "EXPO", expoToken: "ExponentPushToken[test-token-12345]" })
+      .expect(204);
+
+    await http()
+      .delete(`${API}/push/subscriptions`)
+      .set(authed(recipient.token))
+      .send({ expoToken: "ExponentPushToken[test-token-12345]" })
+      .expect(204);
+
+    // Mutual follow so conversation is ACTIVE immediately
+    await http().post(`${API}/users/${recipient.user.id}/follow`).set(authed(sender.token)).expect(200);
+    await http().post(`${API}/users/${sender.user.id}/follow`).set(authed(recipient.token)).expect(200);
+
+    // Sender creates direct conversation & sends message to recipient
+    const convRes = await http()
+      .post(`${API}/conversations`)
+      .set(authed(sender.token))
+      .send({ participantIds: [recipient.user.id] })
+      .expect(201);
+
+    await http()
+      .post(`${API}/conversations/${convRes.body.id}/messages`)
+      .set(authed(sender.token))
+      .send({ clientId: `cid_${Date.now()}`, type: "TEXT", text: "Unread ping" })
+      .expect(201);
+
+    const unreadRes = await http()
+      .get(`${API}/notifications/unread-count`)
+      .set(authed(recipient.token))
+      .expect(200);
+
+    expect(unreadRes.body.messages).toBeGreaterThanOrEqual(1);
+  });
 });

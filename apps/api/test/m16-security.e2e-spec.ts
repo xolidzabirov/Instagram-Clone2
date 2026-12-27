@@ -82,6 +82,7 @@ describe("M16: 2FA (TOTP) & S3 Storage Driver", () => {
       STORAGE_LOCAL_DIR: "/tmp",
       MEDIA_PUBLIC_URL: "https://cdn.example.com",
       S3_REGION: "auto",
+      VAPID_SUBJECT: "mailto:test@local",
       SEED_ON_EMPTY: false,
     });
 
