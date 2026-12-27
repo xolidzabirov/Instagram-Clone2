@@ -1,6 +1,7 @@
 import type {
   ChangePasswordInput,
   CreateReportInput,
+  CurrentUser,
   Paginated,
   PrivacySettings,
   ReportItem,
@@ -47,6 +48,10 @@ export const settingsApi = {
   getSessions: () => http.get<SessionInfo[]>("/sessions").then((r) => r.data),
   revokeSession: (id: string) => http.delete(`/sessions/${id}`).then(() => undefined),
   changePassword: (body: ChangePasswordInput) => http.post("/auth/password/change", body).then(() => undefined),
+  setup2fa: () =>
+    http.post<{ secret: string; otpauthUrl: string }>("/auth/2fa/setup").then((r) => r.data),
+  enable2fa: (code: string) => http.post<CurrentUser>("/auth/2fa/enable", { code }).then((r) => r.data),
+  disable2fa: (code: string) => http.post<CurrentUser>("/auth/2fa/disable", { code }).then((r) => r.data),
   deactivateAccount: (password: string) =>
     http.post("/users/me/deactivate", { password }).then(() => undefined),
   deleteAccount: (password: string) =>

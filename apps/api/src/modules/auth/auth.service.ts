@@ -18,6 +18,7 @@ import { passwordResetEmail, verificationEmail } from "./auth.mails";
 import { PasswordService } from "./password.service";
 import { SessionService, type ClientMeta } from "./session.service";
 import { TokenService } from "./token.service";
+import { buildOtpAuthUri, generateTotpSecret, verifyTotpToken } from "./totp.util";
 import { VerificationService } from "./verification.service";
 
 export interface AuthResult {
@@ -94,6 +95,14 @@ export class AuthService {
     }
     if (user.status === "BANNED") {
       throw new AppError("ACCOUNT_BANNED", "Аккаунт заблокирован", HttpStatus.FORBIDDEN);
+    }
+    if (user.totpEnabled && user.totpSecret) {
+      if (!input.totpCode) {
+        throw new AppError("TOTP_REQUIRED", "Введите 6-значный код из приложения-аутентификатора", HttpStatus.UNAUTHORIZED);
+      }
+      if (!verifyTotpToken(user.totpSecret, input.totpCode)) {
+        throw new AppError("INVALID_TOTP", "Неверный код двухфакторной аутентификации", HttpStatus.UNAUTHORIZED);
+      }
     }
 
     // Logging in reactivates a deactivated account, like Instagram does
@@ -191,6 +200,48 @@ export class AuthService {
       data: { passwordHash: await this.passwords.hash(input.newPassword) },
     });
     await this.sessions.revokeAllForUser(user.id, auth.sessionId);
+  }
+
+  async setupTwoFactor(auth: AuthContext): Promise<{ secret: string; otpauthUrl: string }> {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: auth.userId } });
+    const secret = generateTotpSecret();
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { totpSecret: secret, totpEnabled: false },
+    });
+    return { secret, otpauthUrl: buildOtpAuthUri(user.username, secret) };
+  }
+
+  async enableTwoFactor(auth: AuthContext, code: string): Promise<CurrentUser> {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: auth.userId },
+      include: userPresentationInclude,
+    });
+    if (!user.totpSecret || !verifyTotpToken(user.totpSecret, code)) {
+      throw new AppError("INVALID_TOTP", "Неверный код двухфакторной аутентификации", HttpStatus.BAD_REQUEST);
+    }
+    const updated = await this.prisma.user.update({
+      where: { id: user.id },
+      data: { totpEnabled: true },
+      include: userPresentationInclude,
+    });
+    return this.presenter.toCurrentUser(updated);
+  }
+
+  async disableTwoFactor(auth: AuthContext, code: string): Promise<CurrentUser> {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: auth.userId },
+      include: userPresentationInclude,
+    });
+    if (user.totpEnabled && (!user.totpSecret || !verifyTotpToken(user.totpSecret, code))) {
+      throw new AppError("INVALID_TOTP", "Неверный код двухфакторной аутентификации", HttpStatus.BAD_REQUEST);
+    }
+    const updated = await this.prisma.user.update({
+      where: { id: user.id },
+      data: { totpEnabled: false, totpSecret: null },
+      include: userPresentationInclude,
+    });
+    return this.presenter.toCurrentUser(updated);
   }
 
   async usernameAvailability(raw: string): Promise<UsernameAvailability> {

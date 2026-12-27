@@ -11,15 +11,23 @@ import { useLogin } from "../model/useAuthActions";
 export function LoginForm() {
   const t = useTranslations();
   const login = useLogin();
-  const [values, setValues] = useState({ login: "", password: "" });
+  const [values, setValues] = useState({ login: "", password: "", totpCode: "" });
 
+  const apiErr = login.error ? toApiError(login.error) : null;
+  const needsTotp = apiErr?.code === "TOTP_REQUIRED" || apiErr?.code === "INVALID_TOTP" || values.totpCode.length > 0;
   // Instagram keeps the button disabled until both fields could be valid
-  const canSubmit = values.login.trim().length > 0 && values.password.length >= 6;
-  const error = login.error ? t(`auth.errors.${authErrorKey(toApiError(login.error))}`) : null;
+  const canSubmit =
+    values.login.trim().length > 0 &&
+    values.password.length >= 6 &&
+    (!needsTotp || /^\d{6}$/.test(values.totpCode));
+  const error = apiErr ? t(`auth.errors.${authErrorKey(apiErr)}`) : null;
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    const parsed = loginSchema.safeParse(values);
+    const payload = needsTotp
+      ? values
+      : { login: values.login, password: values.password };
+    const parsed = loginSchema.safeParse(payload);
     if (parsed.success) login.mutate(parsed.data);
   };
 
@@ -44,6 +52,17 @@ export function LoginForm() {
         value={values.password}
         onChange={(e) => setValues((v) => ({ ...v, password: e.target.value }))}
       />
+      {needsTotp && (
+        <Input
+          label={t("auth.totpField")}
+          name="totpCode"
+          inputMode="numeric"
+          maxLength={6}
+          autoFocus
+          value={values.totpCode}
+          onChange={(e) => setValues((v) => ({ ...v, totpCode: e.target.value.replace(/\D/g, "").slice(0, 6) }))}
+        />
+      )}
       <Button type="submit" size="sm" fullWidth className="mt-2" disabled={!canSubmit} loading={login.isPending}>
         {t("auth.logIn")}
       </Button>

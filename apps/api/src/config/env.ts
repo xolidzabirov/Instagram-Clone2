@@ -34,12 +34,17 @@ const envSchema = z.object({
 
   /**
    * "local": files on disk, served by the API at /media-files (no Docker needed).
-   * An "s3" driver (MinIO / R2) plugs in behind the same StorageDriver interface later.
+   * "s3": S3-compatible object storage (Cloudflare R2, MinIO, AWS S3).
    */
-  STORAGE_DRIVER: z.enum(["local"]).default("local"),
+  STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
   STORAGE_LOCAL_DIR: z.string().default(defaultStorageDir),
   /** Public base URL of stored media; absolute URLs stored in media variants are used as-is */
   MEDIA_PUBLIC_URL: z.string().default("http://localhost:3003/media-files"),
+  S3_ENDPOINT: z.string().optional(),
+  S3_REGION: z.string().default("auto"),
+  S3_BUCKET: z.string().optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
   /** Populate demo dataset once on startup when the posts table is empty */
   SEED_ON_EMPTY: z
     .enum(["true", "false"])

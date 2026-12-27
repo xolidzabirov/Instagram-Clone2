@@ -42,7 +42,11 @@ export const loginSchema = z.object({
   /** username or email */
   login: z.string().trim().toLowerCase().min(1, "Введите username или email").max(254),
   password: z.string().min(1, "Введите пароль").max(128),
+  totpCode: verificationCodeSchema.optional(),
 });
+
+export const totpCodeSchema = z.object({ code: verificationCodeSchema });
+export type TotpCodeInput = z.infer<typeof totpCodeSchema>;
 
 /** Body of POST /auth/register */
 export const registerRequestSchema = z.object({

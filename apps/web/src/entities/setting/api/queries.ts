@@ -176,6 +176,24 @@ export function useChangePassword() {
   });
 }
 
+export function useSetup2fa() {
+  return useMutation({
+    mutationFn: () => settingsApi.setup2fa(),
+  });
+}
+
+export function useEnable2fa() {
+  return useMutation({
+    mutationFn: (code: string) => settingsApi.enable2fa(code),
+  });
+}
+
+export function useDisable2fa() {
+  return useMutation({
+    mutationFn: (code: string) => settingsApi.disable2fa(code),
+  });
+}
+
 export function useDeactivateAccount() {
   return useMutation({
     mutationFn: (password: string) => settingsApi.deactivateAccount(password),

@@ -1,0 +1,2 @@
+ALTER TABLE "users" ADD COLUMN "totpSecret" VARCHAR(128),
+ADD COLUMN "totpEnabled" BOOLEAN NOT NULL DEFAULT false;

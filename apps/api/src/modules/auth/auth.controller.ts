@@ -20,6 +20,7 @@ import {
   refreshTokenSchema,
   registerRequestSchema,
   resetPasswordSchema,
+  totpCodeSchema,
   usernameAvailabilityQuerySchema,
   verifyEmailSchema,
   type AuthResponse,
@@ -29,6 +30,7 @@ import {
   type RefreshTokenInput,
   type RegisterRequest,
   type ResetPasswordInput,
+  type TotpCodeInput,
   type VerifyEmailInput,
 } from "@ig/shared";
 import type { CookieOptions, Request, Response } from "express";
@@ -202,6 +204,29 @@ export class AuthController {
     @ZodBody(changePasswordSchema) body: ChangePasswordInput
   ) {
     return this.auth.changePassword(auth, body);
+  }
+
+  @Post("2fa/setup")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Generate a TOTP secret for two-factor authentication" })
+  setup2fa(@CurrentUser() auth: AuthContext) {
+    return this.auth.setupTwoFactor(auth);
+  }
+
+  @Post("2fa/enable")
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Verify a 6-digit TOTP code and enable 2FA" })
+  enable2fa(@CurrentUser() auth: AuthContext, @ZodBody(totpCodeSchema) body: TotpCodeInput) {
+    return this.auth.enableTwoFactor(auth, body.code);
+  }
+
+  @Post("2fa/disable")
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Verify a 6-digit TOTP code and disable 2FA" })
+  disable2fa(@CurrentUser() auth: AuthContext, @ZodBody(totpCodeSchema) body: TotpCodeInput) {
+    return this.auth.disableTwoFactor(auth, body.code);
   }
 
   @Get("sessions")

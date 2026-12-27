@@ -22,6 +22,10 @@ export function authErrorKey(error: ApiError): AuthErrorKey {
       return "tooManyRequests";
     case "NETWORK_ERROR":
       return "network";
+    case "TOTP_REQUIRED":
+      return "totpRequired";
+    case "INVALID_TOTP":
+      return "invalidTotp";
     default:
       return "generic";
   }

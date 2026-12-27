@@ -42,6 +42,7 @@ export interface CurrentUser extends User {
   emailVerified: boolean;
   language: Language;
   role: UserRole;
+  totpEnabled?: boolean;
 }
 
 /** How the viewer relates to a profile owner */

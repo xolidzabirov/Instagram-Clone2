@@ -61,6 +61,7 @@ export class UserPresenter {
       emailVerified: user.emailVerifiedAt !== null,
       language: user.language,
       role: user.role,
+      totpEnabled: user.totpEnabled,
     };
   }
 }
