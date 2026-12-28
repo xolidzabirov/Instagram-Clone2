@@ -1,7 +1,4 @@
 import {
-  ConnectedSocket,
-  MessageBody,
-  SubscribeMessage,
   WebSocketGateway,
   WebSocketServer,
   type OnGatewayConnection,
@@ -10,6 +7,14 @@ import {
 import { Server, Socket } from "socket.io";
 import { Injectable, Logger } from "@nestjs/common";
 import { TokenService } from "../../modules/auth/token.service";
+
+interface CallOfferPayload {
+  targetUserId: string;
+  conversationId: string;
+  callType: "audio" | "video";
+  sdp: unknown;
+  caller?: { id: string; username: string; fullName: string; avatar: string | null };
+}
 
 @Injectable()
 @WebSocketGateway({
@@ -53,6 +58,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
       client.data.sessionId = check.auth.sessionId;
 
       await client.join(`user:${userId}`);
+      this.attachClientHandlers(client, userId);
 
       const current = this.userConnections.get(userId) ?? 0;
       this.userConnections.set(userId, current + 1);
@@ -68,6 +74,71 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     }
   }
 
+  private attachClientHandlers(client: Socket, userId: string) {
+    client.on("conversation:join", (payload: { conversationId?: string }) => {
+      if (payload?.conversationId) void client.join(`conv:${payload.conversationId}`);
+    });
+
+    client.on("conversation:leave", (payload: { conversationId?: string }) => {
+      if (payload?.conversationId) void client.leave(`conv:${payload.conversationId}`);
+    });
+
+    client.on("typing", (payload: { conversationId?: string; isTyping?: boolean }) => {
+      if (!payload?.conversationId) return;
+      this.server.to(`conv:${payload.conversationId}`).emit("typing", {
+        conversationId: payload.conversationId,
+        userId,
+        isTyping: Boolean(payload.isTyping),
+      });
+    });
+
+    client.on("call:offer", (payload: CallOfferPayload) => {
+      if (!payload?.targetUserId || !payload?.conversationId) return;
+      if (!this.isOnline(payload.targetUserId)) {
+        this.sendToUser(userId, "call:ended", {
+          fromUserId: payload.targetUserId,
+          conversationId: payload.conversationId,
+          reason: "offline",
+        });
+        return;
+      }
+      this.sendToUser(payload.targetUserId, "call:incoming", {
+        callerId: userId,
+        caller: payload.caller ?? null,
+        conversationId: payload.conversationId,
+        callType: payload.callType === "video" ? "video" : "audio",
+        sdp: payload.sdp,
+      });
+    });
+
+    client.on("call:answer", (payload: { targetUserId?: string; conversationId?: string; sdp?: unknown }) => {
+      if (!payload?.targetUserId || !payload?.conversationId) return;
+      this.sendToUser(payload.targetUserId, "call:answered", {
+        responderId: userId,
+        conversationId: payload.conversationId,
+        sdp: payload.sdp,
+      });
+    });
+
+    client.on("call:ice-candidate", (payload: { targetUserId?: string; conversationId?: string; candidate?: unknown }) => {
+      if (!payload?.targetUserId || !payload?.conversationId) return;
+      this.sendToUser(payload.targetUserId, "call:ice-candidate", {
+        fromUserId: userId,
+        conversationId: payload.conversationId,
+        candidate: payload.candidate,
+      });
+    });
+
+    client.on("call:end", (payload: { targetUserId?: string; conversationId?: string; reason?: string }) => {
+      if (!payload?.targetUserId || !payload?.conversationId) return;
+      this.sendToUser(payload.targetUserId, "call:ended", {
+        fromUserId: userId,
+        conversationId: payload.conversationId,
+        reason: payload.reason ?? "hangup",
+      });
+    });
+  }
+
   handleDisconnect(client: Socket) {
     const userId = client.data?.userId as string | undefined;
     if (!userId) return;
@@ -81,40 +152,6 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     }
 
     this.logger.debug(`User ${userId} disconnected from WebSocket`);
-  }
-
-  @SubscribeMessage("conversation:join")
-  handleJoinConversation(
-    @ConnectedSocket() client: Socket,
-    @MessageBody() payload: { conversationId: string }
-  ) {
-    if (payload?.conversationId) {
-      void client.join(`conv:${payload.conversationId}`);
-    }
-  }
-
-  @SubscribeMessage("conversation:leave")
-  handleLeaveConversation(
-    @ConnectedSocket() client: Socket,
-    @MessageBody() payload: { conversationId: string }
-  ) {
-    if (payload?.conversationId) {
-      void client.leave(`conv:${payload.conversationId}`);
-    }
-  }
-
-  @SubscribeMessage("typing")
-  handleTyping(
-    @ConnectedSocket() client: Socket,
-    @MessageBody() payload: { conversationId: string; isTyping: boolean }
-  ) {
-    const userId = client.data?.userId as string | undefined;
-    if (!userId || !payload?.conversationId) return;
-    this.server.to(`conv:${payload.conversationId}`).emit("typing", {
-      conversationId: payload.conversationId,
-      userId,
-      isTyping: Boolean(payload.isTyping),
-    });
   }
 
   sendToUser(userId: string, event: string, payload: unknown) {

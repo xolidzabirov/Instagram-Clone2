@@ -31,6 +31,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
 
   catch(exception: unknown, host: ArgumentsHost) {
+    if (host.getType() !== "http") return;
     const response = host.switchToHttp().getResponse<Response>();
     const body = this.toBody(exception);
 

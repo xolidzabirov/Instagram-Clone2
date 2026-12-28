@@ -20,6 +20,7 @@ import {
   useSendMessage,
 } from "@/entities/direct";
 import { useSearch } from "@/features/search";
+import { useCallStore } from "@/features/direct-call";
 import { Avatar, Button, Modal, Spinner, toast } from "@/shared/ui";
 import { connectSocket, uploadMedia } from "@/shared/api";
 import {
@@ -28,8 +29,10 @@ import {
   CreateIcon,
   HeartIcon,
   InfoIcon,
+  PhoneIcon,
   SearchIcon,
   ShareIcon,
+  VideoCallIcon,
 } from "@/shared/ui/icons";
 
 export function DirectPage() {
@@ -521,6 +524,28 @@ export function DirectPage() {
               </div>
 
               <div className="flex items-center gap-2">
+                {!isGroup && otherUser && activeId && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => useCallStore.getState().startCall(otherUser, activeId, "audio")}
+                      className="p-2 hover:bg-secondary rounded-full text-muted-foreground hover:text-foreground transition-colors"
+                      title="Аудиозвонок"
+                      aria-label="Аудиозвонок"
+                    >
+                      <PhoneIcon className="size-5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => useCallStore.getState().startCall(otherUser, activeId, "video")}
+                      className="p-2 hover:bg-secondary rounded-full text-muted-foreground hover:text-foreground transition-colors"
+                      title="Видеозвонок"
+                      aria-label="Видеозвонок"
+                    >
+                      <VideoCallIcon className="size-5" />
+                    </button>
+                  </>
+                )}
                 <button
                   onClick={() => {
                     if (otherUser) {

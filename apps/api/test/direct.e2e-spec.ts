@@ -226,4 +226,94 @@ describe("Direct messaging and Notes (BE-15)", () => {
 
     expect(authorNotesAfter.body.length).toBe(0);
   });
+
+  it("relays WebRTC call signaling (offer, answer, end) between connected users", async () => {
+    const caller = await registerUser(app, "call_user_a");
+    const callee = await registerUser(app, "call_user_b");
+
+    const sA: Socket = io(`http://localhost:${serverPort}/ws`, {
+      transports: ["websocket"],
+      auth: { token: caller.token },
+    });
+    const sB: Socket = io(`http://localhost:${serverPort}/ws`, {
+      transports: ["websocket"],
+      auth: { token: callee.token },
+    });
+
+    const withTimeout = <T>(p: Promise<T>, label: string, ms = 3000): Promise<T> =>
+      Promise.race([
+        p,
+        new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`Timeout waiting for ${label}`)), ms)),
+      ]);
+
+    await withTimeout(
+      Promise.all([
+        new Promise<void>((r, j) => {
+          sA.on("connect", () => r());
+          sA.on("connect_error", (err) => j(err));
+        }),
+        new Promise<void>((r, j) => {
+          sB.on("connect", () => r());
+          sB.on("connect_error", (err) => j(err));
+        }),
+      ]),
+      "socket connect"
+    );
+    // Give async handleConnection JWT verify + room join a moment to complete
+    await new Promise((r) => setTimeout(r, 200));
+
+    const incomingPromise = withTimeout(
+      new Promise<{ callerId: string; callType: string }>((resolve, reject) => {
+        sB.on("call:incoming", resolve);
+        sA.on("call:ended", (d: { reason: string }) => {
+          if (d.reason === "offline") reject(new Error("Callee reported offline unexpectedly"));
+        });
+      }),
+      "call:incoming"
+    );
+    const answeredPromise = withTimeout(
+      new Promise<{ responderId: string }>((resolve) => {
+        sA.on("call:answered", resolve);
+      }),
+      "call:answered"
+    );
+    const endedPromise = withTimeout(
+      new Promise<{ reason: string }>((resolve) => {
+        sB.on("call:ended", resolve);
+      }),
+      "call:ended"
+    );
+
+    sA.emit("call:offer", {
+      targetUserId: callee.user.id,
+      conversationId: "conv-call-1",
+      callType: "video",
+      sdp: { type: "offer", sdp: "v=0-fake" },
+    });
+
+    const incoming = await incomingPromise;
+    expect(incoming.callerId).toBe(caller.user.id);
+    expect(incoming.callType).toBe("video");
+
+    sB.emit("call:answer", {
+      targetUserId: caller.user.id,
+      conversationId: "conv-call-1",
+      sdp: { type: "answer", sdp: "v=0-answer" },
+    });
+
+    const answered = await answeredPromise;
+    expect(answered.responderId).toBe(callee.user.id);
+
+    sA.emit("call:end", {
+      targetUserId: callee.user.id,
+      conversationId: "conv-call-1",
+      reason: "hangup",
+    });
+
+    const ended = await endedPromise;
+    expect(ended.reason).toBe("hangup");
+
+    sA.disconnect();
+    sB.disconnect();
+  });
 });

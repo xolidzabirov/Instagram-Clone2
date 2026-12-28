@@ -4,6 +4,7 @@ import { PostDetailModal } from "@/widgets/post-detail";
 import { StoryViewerModal } from "@/widgets/story-viewer";
 import { CreatePostModal } from "@/features/create-post";
 import { CreateStoryModal } from "@/features/create-story";
+import { CallOverlay } from "@/features/direct-call";
 import { SessionGate } from "@/entities/session";
 import { RealtimeListener } from "./RealtimeListener";
 
@@ -22,6 +23,7 @@ export function MainLayout({ children, modal }: { children: ReactNode; modal?: R
         <CreateStoryModal />
         <PostDetailModal />
         <StoryViewerModal />
+        <CallOverlay />
         {modal}
       </div>
     </SessionGate>

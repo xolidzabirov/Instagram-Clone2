@@ -64,6 +64,12 @@ import {
   PiMagnifyingGlassPlus,
   PiMapPin,
   PiCaretUp,
+  PiPhone,
+  PiPhoneDisconnect,
+  PiVideoCamera,
+  PiVideoCameraSlash,
+  PiMicrophone,
+  PiMicrophoneSlash,
 } from "react-icons/pi";
 
 export type IconProps = SVGAttributes<SVGElement> & { size?: number | string };
@@ -133,3 +139,9 @@ export const ZoomIcon = single(PiMagnifyingGlassPlus);
 export const LocationIcon = single(PiMapPin);
 export const ChevronUpIcon = single(PiCaretUp);
 export const ClockIcon = single(PiClockCounterClockwise);
+export const PhoneIcon = single(PiPhone);
+export const PhoneHangupIcon = single(PiPhoneDisconnect);
+export const VideoCallIcon = single(PiVideoCamera);
+export const VideoOffIcon = single(PiVideoCameraSlash);
+export const MicIcon = single(PiMicrophone);
+export const MicOffIcon = single(PiMicrophoneSlash);

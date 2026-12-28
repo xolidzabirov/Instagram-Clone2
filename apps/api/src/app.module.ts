@@ -1,4 +1,4 @@
-import { Module } from "@nestjs/common";
+import { type ExecutionContext, Injectable, Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { EventEmitterModule } from "@nestjs/event-emitter";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
@@ -36,6 +36,14 @@ import { ModerationModule } from "./modules/moderation/moderation.module";
 import { MapModule } from "./modules/map/map.module";
 import { SocialModule } from "./modules/social/social.module";
 import { UsersModule } from "./modules/users/users.module";
+
+@Injectable()
+class HttpThrottlerGuard extends ThrottlerGuard {
+  override canActivate(context: ExecutionContext) {
+    if (context.getType() !== "http") return Promise.resolve(true);
+    return super.canActivate(context);
+  }
+}
 
 @Module({
   imports: [
@@ -98,7 +106,7 @@ import { UsersModule } from "./modules/users/users.module";
     FeedModule,
   ],
   providers: [
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: HttpThrottlerGuard },
     { provide: APP_FILTER, useClass: HttpExceptionFilter },
   ],
 })

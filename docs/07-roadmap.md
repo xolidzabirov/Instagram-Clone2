@@ -123,6 +123,7 @@
 - [x] **M17** Очереди и уведомления (BE-5b финал): BullMQ + Redis драйвер очереди с фолбэком в память и отложенными задачами Direct, реальный счётчик непрочитанных сообщений Direct, Push-подписки (`/push/subscriptions`, `/push/vapid-key`)
 - [x] **M18** Финализация Mobile и Web: исправлен `apps/mobile` (`create.tsx` + экран настроек `settings.tsx`), удалены устаревшие моковые сторы в `apps/web`
 - [x] **M19** Финализация экранов ТЗ: вкладка профиля «Репосты» (`/[username]/reposts`), страница подтверждения email (`/verify-email`), выбор историй из архива и редактирование/удаление Highlights, Service Worker Web Push (`/sw.js`)
+- [x] **M20** Direct-звонки (WebRTC): сигналинг `call:offer` / `call:answer` / `call:ice-candidate` / `call:end` в `RealtimeGateway` (Socket.IO) + глобальный оверлей аудио/видеозвонков `CallOverlay` и кнопки звонка в Direct
 
 ---
 
