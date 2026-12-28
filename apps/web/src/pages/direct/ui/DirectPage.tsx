@@ -24,6 +24,7 @@ import { useCallStore } from "@/features/direct-call";
 import { Avatar, Button, Modal, Spinner, toast } from "@/shared/ui";
 import { connectSocket, uploadMedia } from "@/shared/api";
 import {
+  CameraIcon,
   ChevronLeftIcon,
   CloseIcon,
   CreateIcon,
@@ -34,6 +35,7 @@ import {
   ShareIcon,
   VideoCallIcon,
 } from "@/shared/ui/icons";
+import { CameraCaptureModal } from "./CameraCaptureModal";
 
 export function DirectPage() {
   const router = useRouter();
@@ -118,6 +120,7 @@ export function DirectPage() {
   const [scheduledAt, setScheduledAt] = useState("");
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState<number | null>(null);
+  const [cameraModalOpen, setCameraModalOpen] = useState(false);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
@@ -730,6 +733,16 @@ export function DirectPage() {
                   <button
                     type="button"
                     disabled={uploadingMedia}
+                    onClick={() => setCameraModalOpen(true)}
+                    className="p-1 text-muted-foreground hover:text-foreground transition-colors disabled:opacity-40"
+                    title="Снять фото или видео на камеру"
+                    aria-label="Снять фото или видео на камеру"
+                  >
+                    <CameraIcon className="size-5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={uploadingMedia}
                     onClick={() => void handleStartVoice()}
                     className="p-1 text-muted-foreground hover:text-foreground transition-colors text-sm disabled:opacity-40"
                     title="Записать голосовое сообщение"
@@ -800,6 +813,14 @@ export function DirectPage() {
           </div>
         )}
       </div>
+
+      {cameraModalOpen && (
+        <CameraCaptureModal
+          open={cameraModalOpen}
+          onClose={() => setCameraModalOpen(false)}
+          onSendFile={handleUploadAttachment}
+        />
+      )}
 
       {/* New Chat / Group Modal */}
       {isNewChatModalOpen && (

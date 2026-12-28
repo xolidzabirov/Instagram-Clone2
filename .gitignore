@@ -15,6 +15,10 @@ dist/
 # Testing & Coverage
 coverage/
 **/coverage/
+test-results/
+**/test-results/
+playwright-report/
+**/playwright-report/
 
 # Misc
 .DS_Store

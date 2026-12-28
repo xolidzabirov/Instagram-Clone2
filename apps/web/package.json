@@ -9,6 +9,7 @@
     "lint": "eslint && steiger ./src",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "lint:fsd": "steiger ./src"
   },
   "dependencies": {
@@ -30,6 +31,7 @@
   "devDependencies": {
     "@feature-sliced/steiger-plugin": "^0.8.1",
     "@ig/config": "workspace:*",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

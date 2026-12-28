@@ -124,6 +124,7 @@
 - [x] **M18** Финализация Mobile и Web: исправлен `apps/mobile` (`create.tsx` + экран настроек `settings.tsx`), удалены устаревшие моковые сторы в `apps/web`
 - [x] **M19** Финализация экранов ТЗ: вкладка профиля «Репосты» (`/[username]/reposts`), страница подтверждения email (`/verify-email`), выбор историй из архива и редактирование/удаление Highlights, Service Worker Web Push (`/sw.js`)
 - [x] **M20** Direct-звонки (WebRTC): сигналинг `call:offer` / `call:answer` / `call:ice-candidate` / `call:end` в `RealtimeGateway` (Socket.IO) + глобальный оверлей аудио/видеозвонков `CallOverlay` и кнопки звонка в Direct
+- [x] **M21** Камера в Direct и Playwright E2E: съёмка фото и видео (до 60 с) с камеры прямо в Direct (`D9`) + браузерные e2e-тесты Playwright (`apps/web/e2e/instagram.spec.ts`)
 
 ---
 
